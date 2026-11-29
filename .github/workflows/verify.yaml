@@ -114,6 +114,9 @@ jobs:
       - verify
       - verify-minimum-version-check
 
+    outputs:
+      released: ${{ steps.release-check.outputs.released }}
+
     steps:
       - uses: actions/checkout@v7
         with:
@@ -129,3 +132,23 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx semantic-release
+      # semantic-release only publishes when there are releasable commits. When it does, it tags HEAD locally before
+      # pushing the tag, so a version tag on HEAD tells us whether this run published a release.
+      - name: Check whether a release has been published
+        id: release-check
+        run: |
+          if [ -n "$(git tag --points-at HEAD --list 'v*')" ]; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  sync-docs:
+    name: Sync Docs
+    needs:
+      - publish-release
+    if: needs.publish-release.outputs.released == 'true'
+    uses: ./.github/workflows/sync-docs.yml
+    with:
+      dry-run: false
+    secrets: inherit

@@ -1,0 +1,92 @@
+# SPDX-FileCopyrightText: Copyright 2026 Dash0 Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+# Configuration for dash0hq/sync-docs-action: controls how docs/*.md are
+# transformed and where they land in the Dash0 website.
+
+common:
+  - description: Strip the leading H1 heading (the frontmatter title replaces it on the website).
+    type: replace-regex
+    find: '^# [^\n]*\n'
+    replace: ""
+
+  - description: >-
+      Rewrite relative cross-references between distribution docs (sibling.md, sibling.md#anchor) to absolute website
+      paths. The source keeps the .md suffix so the links also work on GitHub.
+    type: replace-regex
+    find: '\]\(([a-z][a-z0-9-]*)\.md(#[^)]*)?\)'
+    replace: '](/docs/dash0/opentelemetry/distributions/nodejs/\1\2)'
+
+files:
+  - source: docs/overview.md
+    target: dash0/opentelemetry/distributions/nodejs/overview.md
+    title: About the Dash0 OpenTelemetry Node.js Distribution
+    description: Overview of the Dash0 OpenTelemetry distribution for Node.js — zero-code instrumentation loaded with --require, bundling OpenTelemetry JS SDK 1.x and 2.x for Node.js 16 and later.
+    tags:
+      - nodejs
+      - auto-instrumentation
+      - opentelemetry-instrumentation
+
+  - source: docs/getting-started.md
+    target: dash0/opentelemetry/distributions/nodejs/getting-started.md
+    title: Getting Started
+    description: Install the Dash0 OpenTelemetry Node.js distribution and send your first traces, metrics, and logs in minutes.
+    tags:
+      - nodejs
+      - auto-instrumentation
+      - opentelemetry-instrumentation
+
+  - source: docs/configuration.md
+    target: dash0/opentelemetry/distributions/nodejs/configuration.md
+    title: Configuration
+    description: All Dash0-specific and standard OpenTelemetry environment variables for the Node.js distribution, including context propagation.
+    tags:
+      - nodejs
+
+  - source: docs/declarative-configuration.md
+    target: dash0/opentelemetry/distributions/nodejs/declarative-configuration.md
+    title: Declarative Configuration
+    description: Configure the Node.js distribution with an OpenTelemetry declarative configuration file via OTEL_CONFIG_FILE, including the Dash0 resource detectors and the xray propagator.
+    tags:
+      - nodejs
+
+  - source: docs/auto-instrumentation.md
+    target: dash0/opentelemetry/distributions/nodejs/auto-instrumentation.md
+    title: Auto-instrumentation
+    description: The libraries and frameworks automatically instrumented by the Dash0 OpenTelemetry Node.js distribution, and how to select instrumentations.
+    tags:
+      - nodejs
+      - auto-instrumentation
+      - opentelemetry-instrumentation
+
+  - source: docs/resource-detection.md
+    target: dash0/opentelemetry/distributions/nodejs/resource-detection.md
+    title: Resource Detection
+    description: Built-in resource detectors for distribution metadata, Kubernetes pod UID, and service name fallback from package.json.
+    tags:
+      - nodejs
+
+  - source: docs/kubernetes-injection.md
+    target: dash0/opentelemetry/distributions/nodejs/kubernetes-injection.md
+    title: Kubernetes Injection
+    description: How the Dash0 operator injects the Node.js distribution into Kubernetes workloads via NODE_OPTIONS, with safety checks and graceful self-deactivation.
+    tags:
+      - nodejs
+      - kubernetes
+      - auto-instrumentation
+      - opentelemetry-instrumentation
+
+# Fail if any docs/*.md file is not listed above, to catch forgotten entries.
+coverage:
+  include:
+    - "docs/*.md"
+    - "docs/**/*.md"
+
+# The website merges this fragment below the "Dash0 Distributions" placeholder, which is declared with order 66, so the
+# order must be higher than 66. Python uses 66 and Ruby 67.
+nav:
+  target: dash0/opentelemetry/distributions/nodejs/nav.json
+  order: 68
+  id: opentelemetry-nodejs-distribution
+  parentPath: Dash0 Distributions
+  title: Node.js

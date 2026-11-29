@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: Copyright 2026 Dash0 Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Synchronize docs to the Dash0 website
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only verify transformations + coverage; do not open a PR.
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      dry-run:
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'docs/**'
+      - '.github/workflows/sync-docs/**'
+      - '.github/workflows/sync-docs.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  sync-docs:
+    name: Sync docs to Dash0 website
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create GitHub App token for the documentation repository
+        id: app-token
+        if: ${{ !(github.event_name == 'pull_request' || inputs.dry-run) }}
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.DOCS_SYNC_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DOCS_SYNC_APP_PRIVATE_KEY }}
+          repositories: ${{ secrets.SYNC_DOCUMENTATION_TARGET_REPOSITORY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Sync docs to the Dash0 website
+        uses: dash0hq/sync-docs-action@cb2f785f544af62902145e9a07ca97d74af3769b # v0.7.0
+        with:
+          dry-run: ${{ github.event_name == 'pull_request' || inputs.dry-run }}
+          target-repository: ${{ secrets.SYNC_DOCUMENTATION_TARGET_REPOSITORY }}
+          target-directory: ${{ secrets.SYNC_DOCUMENTATION_TARGET_DIRECTORY }}
+          target-github-token: ${{ steps.app-token.outputs.token }}
+          pr-branch: sync/opentelemetry-js-distribution-docs
+          pr-title: "docs: synchronize Node.js distribution documentation"
+          pr-body: |
+            Synchronizes the OpenTelemetry Node.js distribution documentation
+            from [dash0hq/opentelemetry-js-distribution](https://github.com/dash0hq/opentelemetry-js-distribution).
+          pr-reviewers: mmanciop
