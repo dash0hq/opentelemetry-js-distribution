@@ -22,7 +22,7 @@ This behavior can be disabled either
 
 ### <a id="DASH0_BOOTSTRAP_SPAN">DASH0_BOOTSTRAP_SPAN</a>
 
-If set to a non-empty string, the distribution will create a span immediately at startup with the span name set to the
+If set, the distribution will create a span immediately at startup with the span name set to the
 value of DASH0_BOOTSTRAP_SPAN.
 
 ### <a id="DASH0_DEBUG">DASH0_DEBUG</a>

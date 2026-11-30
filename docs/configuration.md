@@ -49,7 +49,7 @@ With a configuration file, use the `dash0_service_name` resource detector instea
 
 ### DASH0_BOOTSTRAP_SPAN
 
-If set to a non-empty string, the distribution creates a span immediately at startup, with the span name set to the value of `DASH0_BOOTSTRAP_SPAN`.
+If set, the distribution creates a span immediately at startup, with the span name set to the value of `DASH0_BOOTSTRAP_SPAN`.
 
 ### DASH0_DEBUG
 

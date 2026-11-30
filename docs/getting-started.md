@@ -79,4 +79,4 @@ If initialization fails, the distribution logs an error and the application keep
 
 Set `DASH0_DEBUG=true` to print additional log output from the distribution.
 Set `DASH0_DEBUG_PRINT_SPANS=true` to also print all spans to `stdout`.
-All messages from the distribution start with `Dash0 OpenTelemetry Distribution` or `Dash0 OpenTelemetry distribution for Node.js`.
+All messages from the distribution start with `[Dash0 OpenTelemetry Distribution]` or `Dash0 OpenTelemetry distribution for Node.js:`.
