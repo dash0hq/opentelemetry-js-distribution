@@ -64,8 +64,10 @@ This hook can be helpful if you care about telemetry that is being produced shor
 exits.
 Disabling it can be useful if you care about the process terminating as quickly as possible when the event loop is
 empty.
-In contrast to the handlers for SIGTERM/SIGINT (see above), this hook does not terminate the process itself.
-The Node.js runtime exits on its own afterwards, with the exit code set in `process.exitCode`, if any.
+In contrast to the handlers for SIGTERM/SIGINT (see above), this hook does not re-raise a signal.
+If the SDK shutdown completes within the timeout, the Node.js runtime exits on its own afterwards.
+If it times out, the distribution calls `process.exit()`.
+Either way, the process exits with the exit code set in `process.exitCode`, if any.
 
 ### <a id="DASH0_OTEL_COLLECTOR_BASE_URL">DASH0_OTEL_COLLECTOR_BASE_URL</a>
 
