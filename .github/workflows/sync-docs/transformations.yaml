@@ -16,6 +16,7 @@ common:
     type: replace-regex
     find: '\]\(([a-z][a-z0-9-]*)\.md(#[^)]*)?\)'
     replace: '](/docs/dash0/opentelemetry/distributions/nodejs/\1\2)'
+    required: false
 
 files:
   - source: docs/overview.md
