@@ -5,10 +5,8 @@ The distribution instruments popular Node.js libraries and frameworks without co
 ## Included instrumentations
 
 The distribution ships [`@opentelemetry/auto-instrumentations-node`](https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/packages/auto-instrumentations-node), which bundles the instrumentations from the OpenTelemetry JS contrib project.
-It covers, among others, HTTP and HTTPS, Express, Fastify, Koa, Hapi, NestJS, GraphQL, gRPC, database clients such as PostgreSQL, MySQL, MongoDB and Redis, the AWS SDK, and logging libraries such as Pino, Winston and Bunyan.
+It covers, among others, HTTP and HTTPS, Express, Fastify, Koa, Hapi, NestJS, GraphQL, gRPC, database clients such as PostgreSQL, MySQL, MongoDB and Redis, KafkaJS, the AWS SDK, and logging libraries such as Pino, Winston and Bunyan.
 See the [list of supported instrumentations](https://github.com/open-telemetry/opentelemetry-js-contrib/blob/main/packages/auto-instrumentations-node/README.md#supported-instrumentations) for the complete set.
-
-In addition, the distribution includes the KafkaJS instrumentation, `@opentelemetry/instrumentation-kafkajs`.
 
 An instrumentation only becomes active when the library it instruments is loaded by the application, so carrying all of them is safe.
 

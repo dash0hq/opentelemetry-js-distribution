@@ -11,7 +11,7 @@ It is primarily intended to be injected by the [Dash0 operator for Kubernetes](h
 **Zero-code instrumentation.** Load the distribution with `node --require @dash0/opentelemetry` or via `NODE_OPTIONS`.
 Your application needs no `@opentelemetry/*` imports.
 
-**The upstream auto-instrumentation set, built in.** The distribution ships [`@opentelemetry/auto-instrumentations-node`](https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/packages/auto-instrumentations-node) and the KafkaJS instrumentation.
+**The upstream auto-instrumentation set, built in.** The distribution ships [`@opentelemetry/auto-instrumentations-node`](https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/packages/auto-instrumentations-node).
 See [Auto-instrumentation](auto-instrumentation.md) for the details.
 
 **Traces, metrics and logs over OTLP.** All three signals are exported with OTLP over HTTP with protobuf encoding to the collector named by `DASH0_OTEL_COLLECTOR_BASE_URL`.
