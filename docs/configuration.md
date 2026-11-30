@@ -7,15 +7,15 @@ Alternatively, the OpenTelemetry SDK can be configured with a [declarative confi
 
 | Variable | Default | Description |
 |---|---|---|
-| [`DASH0_OTEL_COLLECTOR_BASE_URL`](#dash0_otel_collector_base_url) | none | Base URL of the collector that telemetry is sent to. |
-| [`DASH0_DISABLE`](#dash0_disable) | `false` | Disables the distribution entirely. |
-| [`DASH0_AUTOMATIC_SERVICE_NAME`](#dash0_automatic_service_name) | `true` | Derives the service name and version from `package.json`. |
-| [`DASH0_BOOTSTRAP_SPAN`](#dash0_bootstrap_span) | none | Emits a span with this name at startup. |
-| [`DASH0_DEBUG`](#dash0_debug) | `false` | Prints debug log output. |
-| [`DASH0_DEBUG_PRINT_SPANS`](#dash0_debug_print_spans) | `false` | Prints all spans to `stdout`. |
-| [`DASH0_ENABLE_FS_INSTRUMENTATION`](#dash0_enable_fs_instrumentation) | `false` | Enables spans for file system access. |
-| [`DASH0_FLUSH_ON_EMPTY_EVENT_LOOP`](#dash0_flush_on_empty_event_loop) | `true` | Flushes telemetry when the event loop is empty. |
-| [`DASH0_FLUSH_ON_SIGTERM_SIGINT`](#dash0_flush_on_sigterm_sigint) | `false` | Flushes telemetry on `SIGTERM` and `SIGINT`. |
+| `DASH0_OTEL_COLLECTOR_BASE_URL` | none | Base URL of the collector that telemetry is sent to. |
+| `DASH0_DISABLE` | `false` | Disables the distribution entirely. |
+| `DASH0_AUTOMATIC_SERVICE_NAME` | `true` | Derives the service name and version from `package.json`. |
+| `DASH0_BOOTSTRAP_SPAN` | none | Emits a span with this name at startup. |
+| `DASH0_DEBUG` | `false` | Prints debug log output. |
+| `DASH0_DEBUG_PRINT_SPANS` | `false` | Prints all spans to `stdout`. |
+| `DASH0_ENABLE_FS_INSTRUMENTATION` | `false` | Enables spans for file system access. |
+| `DASH0_FLUSH_ON_EMPTY_EVENT_LOOP` | `true` | Flushes telemetry when the event loop is empty. |
+| `DASH0_FLUSH_ON_SIGTERM_SIGINT` | `false` | Flushes telemetry on `SIGTERM` and `SIGINT`. |
 
 ### DASH0_OTEL_COLLECTOR_BASE_URL
 
@@ -103,12 +103,12 @@ The distribution also reads these variables itself:
 |---|---|---|
 | `OTEL_METRIC_EXPORT_INTERVAL` | `60000` | Interval between metric exports, in milliseconds. |
 | `OTEL_METRIC_EXPORT_TIMEOUT` | `30000` | Timeout for a metric export, in milliseconds. |
-| [`OTEL_PROPAGATORS`](#otel_propagators) | `tracecontext,baggage,xray` | Context propagation formats. |
+| [`OTEL_PROPAGATORS`](#context-propagation) | `tracecontext,baggage,xray` | Context propagation formats. |
 | [`OTEL_NODE_ENABLED_INSTRUMENTATIONS`](auto-instrumentation.md#enabling-only-specific-instrumentations) | all | Enables only the listed instrumentations. |
 
 With a configuration file, set `interval` and `timeout` on the periodic metric reader in the file instead of `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_METRIC_EXPORT_TIMEOUT`.
 
-### OTEL_PROPAGATORS
+### Context propagation
 
 On Node.js 18.19.0 to 18.x and on 20.6.0 or newer, which use the OpenTelemetry JS SDK 2.x, the distribution uses `tracecontext,baggage,xray` if `OTEL_PROPAGATORS` is not set: W3C Trace Context, W3C Baggage and AWS X-Ray (`X-Amzn-Trace-Id`).
 Outgoing requests carry both `traceparent` and `X-Amzn-Trace-Id`.
