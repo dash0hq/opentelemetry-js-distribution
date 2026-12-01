@@ -87,7 +87,7 @@ coverage:
 # order must be higher than 66. Python uses 66 and Ruby 67.
 nav:
   target: dash0/opentelemetry/distributions/nodejs/nav.json
-  order: 68
+  order: 90
   id: opentelemetry-nodejs-distribution
   parentPath: Dash0 Distributions
   title: Node.js
