@@ -298,16 +298,98 @@ describe('attach', () => {
         });
       });
     });
+  });
 
-    function expectServerSpanWithParent(traces: ExportTraceServiceRequest[], traceId: string, parentSpanId: string) {
-      expectMatchingSpan(
-        traces,
-        [],
-        [
-          span => expect(span.kind).to.equal(SpanKind.SERVER, 'span kind should be server'),
-          span => expect(Buffer.from(span.trace_id).toString('hex')).to.equal(traceId),
-          span => expect(Buffer.from(span.parent_span_id).toString('hex')).to.equal(parentSpanId),
-        ],
+  describe('sampling', () => {
+    const unsampledTraceId = '4bf92f3577b34da6a3ce929d0e0e4736';
+    const unsampledParentSpanId = '00f067aa0ba902b7';
+    const sampledTraceId = '0af7651916cd43dd8448eb211c80319c';
+    const sampledParentSpanId = 'b7ad6b7169203331';
+    const unsampledHeaders = { traceparent: `00-${unsampledTraceId}-${unsampledParentSpanId}-00` };
+    const sampledHeaders = { traceparent: `00-${sampledTraceId}-${sampledParentSpanId}-01` };
+
+    function samplingTests(appConfiguration: () => ChildProcessWrapperOptions, recordsUnsampledParent: boolean) {
+      let appUnderTest: ChildProcessWrapper;
+
+      before(async () => {
+        appUnderTest = new ChildProcessWrapper(appConfiguration());
+        await appUnderTest.start();
+      });
+
+      after(async () => {
+        await appUnderTest.stop();
+      });
+
+      if (recordsUnsampledParent) {
+        it('should record spans when the incoming parent is not sampled', async () => {
+          await waitUntil(async () => {
+            await sendHttpRequestAndVerifyResponse(unsampledHeaders);
+            expectServerSpanWithParent(await collector().fetchTraces(), unsampledTraceId, unsampledParentSpanId);
+          });
+        });
+      } else {
+        it('should drop spans when the incoming parent is not sampled', async () => {
+          await sendHttpRequestAndVerifyResponse(unsampledHeaders);
+          // Spans are exported in the order they end, so once the span of a later sampled request has arrived, a
+          // span of the unsampled request would have arrived too.
+          await waitUntil(async () => {
+            await sendHttpRequestAndVerifyResponse(sampledHeaders);
+            expectServerSpanWithParent(await collector().fetchTraces(), sampledTraceId, sampledParentSpanId);
+          });
+          expect(traceIds(await collector().fetchTraces())).to.not.include(unsampledTraceId);
+        });
+      }
+    }
+
+    describe('OTEL_TRACES_SAMPLER unset', () => {
+      samplingTests(() => {
+        const appConfiguration = defaultAppConfiguration(appPort);
+        delete appConfiguration.env!.OTEL_TRACES_SAMPLER;
+        return appConfiguration;
+      }, true);
+    });
+
+    describe('OTEL_TRACES_SAMPLER=parentbased_always_on', () => {
+      samplingTests(() => {
+        const appConfiguration = defaultAppConfiguration(appPort);
+        appConfiguration.env!.OTEL_TRACES_SAMPLER = 'parentbased_always_on';
+        return appConfiguration;
+      }, false);
+    });
+
+    describe('configuration file', () => {
+      before(function () {
+        if (usesSdk1x()) {
+          this.skip();
+        }
+      });
+
+      function fileAppConfiguration(configFile: string): ChildProcessWrapperOptions {
+        const appConfiguration = defaultAppConfiguration(appPort);
+        delete appConfiguration.env!.DASH0_OTEL_COLLECTOR_BASE_URL;
+        // Under a configuration file, OTEL_TRACES_SAMPLER does not apply; set it to verify that it is ignored.
+        appConfiguration.env!.OTEL_TRACES_SAMPLER = 'always_off';
+        appConfiguration.env!.OTEL_CONFIG_FILE = path.join(__dirname, configFile);
+        appConfiguration.env!.TEST_COLLECTOR_BASE_URL = 'http://localhost:4318';
+        return appConfiguration;
+      }
+
+      describe('without a sampler', () => {
+        samplingTests(() => fileAppConfiguration('otel-config-xray.yaml'), true);
+      });
+
+      describe('with a parent_based sampler', () => {
+        samplingTests(() => fileAppConfiguration('otel-config-parent-based-sampler.yaml'), false);
+      });
+    });
+
+    function traceIds(traces: ExportTraceServiceRequest[]): string[] {
+      return traces.flatMap(request =>
+        request.resource_spans.flatMap(resourceSpans =>
+          resourceSpans.scope_spans.flatMap(scopeSpans =>
+            scopeSpans.spans.map(span => Buffer.from(span.trace_id).toString('hex')),
+          ),
+        ),
       );
     }
   });
@@ -865,6 +947,18 @@ describe('attach', () => {
       );
     });
   });
+
+  function expectServerSpanWithParent(traces: ExportTraceServiceRequest[], traceId: string, parentSpanId: string) {
+    expectMatchingSpan(
+      traces,
+      [],
+      [
+        span => expect(span.kind).to.equal(SpanKind.SERVER, 'span kind should be server'),
+        span => expect(Buffer.from(span.trace_id).toString('hex')).to.equal(traceId),
+        span => expect(Buffer.from(span.parent_span_id).toString('hex')).to.equal(parentSpanId),
+      ],
+    );
+  }
 
   async function sendHttpRequestAndFetchTraceData() {
     await sendHttpRequestAndVerifyResponse();

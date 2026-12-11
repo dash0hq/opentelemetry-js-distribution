@@ -3,7 +3,7 @@
 
 import { expect } from 'chai';
 
-import { hasOptedIn, hasOptedOut, parseNumericEnvironmentVariableWithDefault } from './environment';
+import { hasOptedIn, hasOptedOut, parseNumericEnvironmentVariableWithDefault, tracesSamplerIsSet } from './environment';
 
 describe('environment variables', () => {
   const envVarsUsedInTest = [
@@ -82,6 +82,21 @@ describe('environment variables', () => {
     it('returns parsed value if env var is set and can be parsed', async () => {
       process.env.DASH0_TEST_NUMERIC_ENV_VAR = '1302';
       expect(parseNumericEnvironmentVariableWithDefault('DASH0_TEST_NUMERIC_ENV_VAR', 789)).to.equal(1302);
+    });
+  });
+
+  describe('traces sampler', () => {
+    it('is not set if OTEL_TRACES_SAMPLER is unset', () => {
+      expect(tracesSamplerIsSet({})).to.be.false;
+    });
+
+    it('is not set if OTEL_TRACES_SAMPLER is blank', () => {
+      expect(tracesSamplerIsSet({ OTEL_TRACES_SAMPLER: '' })).to.be.false;
+      expect(tracesSamplerIsSet({ OTEL_TRACES_SAMPLER: '  ' })).to.be.false;
+    });
+
+    it('is set if OTEL_TRACES_SAMPLER names a sampler', () => {
+      expect(tracesSamplerIsSet({ OTEL_TRACES_SAMPLER: 'parentbased_always_on' })).to.be.true;
     });
   });
 });

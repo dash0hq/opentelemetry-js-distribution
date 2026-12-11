@@ -87,12 +87,29 @@ propagator:
     - xray:
 ```
 
+## Sampler
+
+When the file declares a `tracer_provider` without a `sampler`, the distribution uses `always_on`, as it does without a configuration file (see [Sampling](configuration.md#sampling)).
+Without this, the OpenTelemetry SDK would use `parent_based` with an `always_on` root, and drop the spans of requests whose incoming parent has the sampled flag off.
+A sampler that the file declares takes precedence; the following restores the SDK default:
+
+```yaml
+tracer_provider:
+  sampler:
+    parent_based:
+      root:
+        always_on:
+```
+
+`OTEL_TRACES_SAMPLER` does not apply with a file.
+
 ## Settings that do not apply with a file
 
 Because the file defines the whole SDK, the following do not apply when a configuration file is used:
 
 * `DASH0_AUTOMATIC_SERVICE_NAME`: use the `dash0_service_name` detector, or set `service.name` in the file.
 * `DASH0_DEBUG_PRINT_SPANS`: add a span processor with a `console` exporter to the file instead.
+* `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG`: set `tracer_provider.sampler` in the file instead (see [Sampler](#sampler)).
 * `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_METRIC_EXPORT_TIMEOUT`: set `interval` and `timeout` on the periodic metric reader in the file instead.
 
 These continue to work as described in [Configuration](configuration.md):

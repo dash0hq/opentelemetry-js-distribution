@@ -19,11 +19,12 @@ import {
 import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
 import { NodeSDK, NodeSDKConfiguration, startNodeSDK } from '@opentelemetry/sdk-node';
-import { BatchSpanProcessor, SpanProcessor } from '@opentelemetry/sdk-trace-base';
+import { AlwaysOnSampler, BatchSpanProcessor, Sampler, SpanProcessor } from '@opentelemetry/sdk-trace-base';
 import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node';
 
 import { installDeclarativePropagators } from './declarativePropagators';
 import { installDeclarativeResourceDetectors, serviceNameDetectorName } from './declarativeResourceDetectors';
+import { installDeclarativeSamplerDefault } from './declarativeSampler';
 import PodUidDetector from './detectors/node/opentelemetry-resource-detector-kubernetes-pod';
 import ServiceNameFallbackDetector from './detectors/node/opentelemetry-resource-detector-service-name-fallback';
 import { createPropagator } from './propagator';
@@ -33,7 +34,12 @@ import {
   resolveConfigFile,
   withConfigFileInEnv,
 } from '../util/configFile';
-import { hasOptedIn, hasOptedOut, parseNumericEnvironmentVariableWithDefault } from '../util/environment';
+import {
+  hasOptedIn,
+  hasOptedOut,
+  parseNumericEnvironmentVariableWithDefault,
+  tracesSamplerIsSet,
+} from '../util/environment';
 import { kafkaJsInstrumentation } from '../util/kafkajs';
 
 const logPrefix = 'Dash0 OpenTelemetry distribution for Node.js:';
@@ -96,6 +102,7 @@ function startSdkFromEnvironment(): NodeSDK {
     resource: defaultResource().merge(distroResource()),
     resourceDetectors: resourceDetectors(),
     textMapPropagator: createPropagator(),
+    sampler: defaultSampler(),
   };
   const nodeSdk = new NodeSDK(configuration);
   nodeSdk.start();
@@ -129,6 +136,13 @@ function startSdkFromConfigFile(configFile: ConfigFile) {
       `Cannot register the xray propagator for configuration files (${propagatorInstallError}). A configuration file that names xray as a propagator will fail to load.`,
     );
   }
+  const samplerInstallError = installDeclarativeSamplerDefault();
+  if (samplerInstallError) {
+    console.error(
+      logPrefix,
+      `Cannot default the sampler to always_on for configuration files (${samplerInstallError}). A configuration file that declares no sampler will use the SDK default parent_based with an always_on root.`,
+    );
+  }
   // startNodeSDK does not throw on an invalid or missing file, it logs the problem via diag and returns a no-op SDK.
   const configuredInstrumentations = instrumentations();
   const sdk = withConfigFileInEnv(configFile, () => startNodeSDK({ instrumentations: configuredInstrumentations }));
@@ -148,6 +162,14 @@ function instrumentations() {
     getNodeAutoInstrumentations(createInstrumentationConfig()),
     kafkaJsInstrumentation,
   ];
+}
+
+/**
+ * Returns always_on if OTEL_TRACES_SAMPLER is unset or blank, so that this process records its spans whatever the
+ * sampled flag of an incoming parent says. Otherwise returns undefined, and NodeSDK builds the sampler the user named.
+ */
+function defaultSampler(): Sampler | undefined {
+  return tracesSamplerIsSet() ? undefined : new AlwaysOnSampler();
 }
 
 function spanProcessors(): SpanProcessor[] {

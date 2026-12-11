@@ -94,7 +94,7 @@ Without a configuration file, the `OTEL_*` environment variables that the upstre
 
 * `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` for resource attributes.
 * `OTEL_EXPORTER_OTLP_HEADERS` for headers, such as an authorization header, sent with every export request.
-* `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG` for sampling.
+* `OTEL_TRACES_SAMPLER_ARG` for the ratio of a ratio-based sampler.
 * `OTEL_NODE_RESOURCE_DETECTORS` to select resource detectors (see [Resource detection](resource-detection.md)).
 
 The distribution also reads these variables itself:
@@ -103,10 +103,22 @@ The distribution also reads these variables itself:
 |---|---|---|
 | `OTEL_METRIC_EXPORT_INTERVAL` | `60000` | Interval between metric exports, in milliseconds. |
 | `OTEL_METRIC_EXPORT_TIMEOUT` | `30000` | Timeout for a metric export, in milliseconds. |
+| [`OTEL_TRACES_SAMPLER`](#sampling) | `always_on` | Sampler for spans. |
 | [`OTEL_PROPAGATORS`](#context-propagation) | `tracecontext,baggage,xray` | Context propagation formats. |
 | [`OTEL_NODE_ENABLED_INSTRUMENTATIONS`](auto-instrumentation.md#enabling-only-specific-instrumentations) | all | Enables only the listed instrumentations. |
 
 With a configuration file, set `interval` and `timeout` on the periodic metric reader in the file instead of `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_METRIC_EXPORT_TIMEOUT`.
+
+### Sampling
+
+The distribution uses the `always_on` sampler if `OTEL_TRACES_SAMPLER` is not set or is empty, so every instrumented process records all of its spans.
+The OpenTelemetry SDK default, `parentbased_always_on`, lets the sampled flag of an incoming `traceparent` decide: when a caller outside your control, such as a load balancer, an API gateway or a client that samples 10% of its requests, sends a parent with the flag off, the process drops its spans.
+With `always_on`, the process records its spans in that case too, so expect more spans from services behind a caller that samples.
+
+Setting `OTEL_TRACES_SAMPLER` replaces the default; `OTEL_TRACES_SAMPLER_ARG` sets the ratio of `traceidratio` and `parentbased_traceidratio` as usual.
+For example, set `OTEL_TRACES_SAMPLER=parentbased_always_on` to follow the caller's sampling decision again.
+
+With a configuration file, configure the sampler in the file (see [Declarative configuration](declarative-configuration.md#sampler)).
 
 ### Context propagation
 
