@@ -171,6 +171,18 @@ propagator:
     - xray:
 ```
 
+When the file declares a `tracer_provider` without a `sampler`, the distribution uses `always_on`, as it does without a
+configuration file (see [OTEL_TRACES_SAMPLER](#OTEL_TRACES_SAMPLER)).
+A sampler that the file declares takes precedence; the following restores the OpenTelemetry SDK default:
+
+```yaml
+tracer_provider:
+  sampler:
+    parent_based:
+      root:
+        always_on:
+```
+
 Because the file defines the whole SDK, the following do not apply when a configuration file is used:
 * [DASH0_AUTOMATIC_SERVICE_NAME](#DASH0_AUTOMATIC_SERVICE_NAME): use the `dash0_service_name` detector, or set
   `service.name` in the file.
@@ -178,6 +190,8 @@ Because the file defines the whole SDK, the following do not apply when a config
   instead.
 * `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_METRIC_EXPORT_TIMEOUT`: set `interval` and `timeout` on the periodic metric
   reader in the file instead.
+* [OTEL_TRACES_SAMPLER](#OTEL_TRACES_SAMPLER) and `OTEL_TRACES_SAMPLER_ARG`: set `tracer_provider.sampler` in the file
+  instead.
 
 These continue to work as described above:
 [DASH0_BOOTSTRAP_SPAN](#DASH0_BOOTSTRAP_SPAN), [DASH0_DEBUG](#DASH0_DEBUG), [DASH0_DISABLE](#DASH0_DISABLE),
@@ -185,6 +199,20 @@ These continue to work as described above:
 [DASH0_FLUSH_ON_SIGTERM_SIGINT](#DASH0_FLUSH_ON_SIGTERM_SIGINT),
 [DASH0_FLUSH_ON_EMPTY_EVENT_LOOP](#DASH0_FLUSH_ON_EMPTY_EVENT_LOOP), and
 [enabling only specific instrumentations](#enabling-only-specific-instrumentations).
+
+### <a id="OTEL_TRACES_SAMPLER">OTEL_TRACES_SAMPLER</a>
+
+The distribution uses the `always_on` sampler if `OTEL_TRACES_SAMPLER` is not set or is empty, so every instrumented
+process records all of its spans.
+The OpenTelemetry SDK default, `parentbased_always_on`, lets the sampled flag of an incoming `traceparent` decide: when a
+caller outside your control, such as a load balancer, an API gateway or a client that samples 10% of its requests, sends
+a parent with the flag off, the process drops its spans.
+With `always_on`, the process records its spans in that case too, so expect more spans from services behind a caller
+that samples.
+
+Setting `OTEL_TRACES_SAMPLER` replaces the default; `OTEL_TRACES_SAMPLER_ARG` sets the ratio of `traceidratio` and
+`parentbased_traceidratio` as usual.
+For example, set `OTEL_TRACES_SAMPLER=parentbased_always_on` to follow the caller's sampling decision again.
 
 ### <a id="OTEL_PROPAGATORS">OTEL_PROPAGATORS</a>
 

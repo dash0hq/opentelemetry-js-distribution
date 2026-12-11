@@ -18,12 +18,17 @@ import {
 import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs-1.x';
 import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics-1.x';
 import { NodeSDK, NodeSDKConfiguration } from '@opentelemetry/sdk-node-1.x';
-import { BatchSpanProcessor, SpanProcessor } from '@opentelemetry/sdk-trace-base-1.x';
+import { AlwaysOnSampler, BatchSpanProcessor, Sampler, SpanProcessor } from '@opentelemetry/sdk-trace-base-1.x';
 import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node-1.x';
 
 import PodUidDetector from './detectors/node/opentelemetry-resource-detector-kubernetes-pod';
 import ServiceNameFallbackDetector from './detectors/node/opentelemetry-resource-detector-service-name-fallback';
-import { hasOptedIn, hasOptedOut, parseNumericEnvironmentVariableWithDefault } from '../util/environment';
+import {
+  hasOptedIn,
+  hasOptedOut,
+  parseNumericEnvironmentVariableWithDefault,
+  tracesSamplerIsSet,
+} from '../util/environment';
 import { kafkaJsInstrumentation } from '../util/kafkajs';
 
 const logPrefix = 'Dash0 OpenTelemetry distribution for Node.js:';
@@ -89,6 +94,7 @@ const configuration: Partial<NodeSDKConfiguration> = {
   ],
   resource: resource(),
   resourceDetectors: resourceDetectors(),
+  sampler: defaultSampler(),
 };
 
 const sdk = new NodeSDK(configuration);
@@ -99,6 +105,15 @@ createBootstrapSpanIfRequested();
 installProcessExitHandlers();
 
 printDebugStdout('NodeSDK started.');
+
+/**
+ * Returns always_on if OTEL_TRACES_SAMPLER is unset or blank, so that this process records its spans whatever the
+ * sampled flag of an incoming parent says. Otherwise returns undefined, and the tracer provider builds the sampler the
+ * user named.
+ */
+function defaultSampler(): Sampler | undefined {
+  return tracesSamplerIsSet() ? undefined : new AlwaysOnSampler();
+}
 
 function spanProcessors(): SpanProcessor[] {
   const spanProcessors: SpanProcessor[] = [

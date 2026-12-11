@@ -22,3 +22,11 @@ export function parseNumericEnvironmentVariableWithDefault(envVarName: string, d
   }
   return value;
 }
+
+/**
+ * Returns true if OTEL_TRACES_SAMPLER is set to a value that is not blank, i.e. if the user has chosen a sampler.
+ */
+export function tracesSamplerIsSet(env: NodeJS.ProcessEnv = process.env): boolean {
+  const raw = env.OTEL_TRACES_SAMPLER;
+  return raw != null && raw.trim() !== '';
+}

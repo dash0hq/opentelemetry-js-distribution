@@ -19,7 +19,7 @@ See [Auto-instrumentation](auto-instrumentation.md) for the details.
 **Declarative configuration.** Instead of environment variables, the SDK can be configured with an OpenTelemetry configuration file.
 See [Declarative configuration](declarative-configuration.md).
 
-**Sensible, injection-friendly defaults.** The distribution detects the Kubernetes pod UID, derives a service name from the application's `package.json`, marks telemetry with `telemetry.distro.name`, propagates W3C Trace Context, W3C Baggage and AWS X-Ray headers, and flushes telemetry when the event loop empties.
+**Sensible, injection-friendly defaults.** The distribution detects the Kubernetes pod UID, derives a service name from the application's `package.json`, marks telemetry with `telemetry.distro.name`, records spans regardless of the caller's sampling decision, propagates W3C Trace Context, W3C Baggage and AWS X-Ray headers, and flushes telemetry when the event loop empties.
 See [Configuration](configuration.md) and [Resource detection](resource-detection.md).
 
 **Graceful self-deactivation.** The distribution disables itself, instead of breaking the application, when the application is already instrumented with the OpenTelemetry SDK, when the Node.js version is not supported, or when no export destination is configured.

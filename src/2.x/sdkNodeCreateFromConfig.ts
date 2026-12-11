@@ -11,12 +11,13 @@ import path from 'node:path';
  * (sdk-node <= 0.222) has it at build/src/create-from-config.js, the tsdown build that replaces it at
  * dist/create-from-config.cjs, and the latter's package.json exports map rejects deep imports, but not absolute paths.
  *
- * Returns an error message if the module or the function could not be found, or if the function does not take a
- * single configuration section as its only parameter, in which case nothing is patched.
+ * Returns an error message if the module or the function could not be found, or if the function does not take the
+ * expected number of parameters (by default one, the configuration section), in which case nothing is patched.
  */
 export function patchCreateFromConfigExport<F extends (...args: any[]) => any>(
   exportName: string,
   wrap: (original: F) => F,
+  expectedParameterCount = 1,
 ): string | undefined {
   let entryPoint: string;
   try {
@@ -41,9 +42,9 @@ export function patchCreateFromConfigExport<F extends (...args: any[]) => any>(
       return `${candidate} does not export a ${exportName} function`;
     }
     // Newer sdk-node versions take a component registry first. Wrapping one of those would hand the registry to the
-    // wrapper as the configuration section and silently drop the file's own section.
-    if (original.length !== 1) {
-      return `${candidate} exports a ${exportName} that takes ${original.length} parameters, expected the configuration section only`;
+    // wrapper in place of the parameter it expects and silently drop the file's own section.
+    if (original.length !== expectedParameterCount) {
+      return `${candidate} exports a ${exportName} that takes ${original.length} parameters, expected ${expectedParameterCount}`;
     }
     const wrapped = wrap(original);
     try {
