@@ -1,0 +1,35 @@
+# Like otel-config.yaml, but naming the upstream aws resource detector, which dash0_aws takes the place of, and
+# setting an attribute dash0_aws would otherwise set.
+file_format: '1.0'
+resource:
+  attributes:
+    - name: service.name
+      value: declarative-config-test
+    - name: cloud.availability_zone
+      value: from-file
+  detection/development:
+    detectors:
+      - host: {}
+      - aws: {}
+tracer_provider:
+  processors:
+    - batch:
+        schedule_delay: 20
+        exporter:
+          otlp_http:
+            endpoint: ${TEST_COLLECTOR_BASE_URL}/v1/traces
+meter_provider:
+  readers:
+    - periodic:
+        interval: 100
+        timeout: 90
+        exporter:
+          otlp_http:
+            endpoint: ${TEST_COLLECTOR_BASE_URL}/v1/metrics
+logger_provider:
+  processors:
+    - batch:
+        schedule_delay: 20
+        exporter:
+          otlp_http:
+            endpoint: ${TEST_COLLECTOR_BASE_URL}/v1/logs

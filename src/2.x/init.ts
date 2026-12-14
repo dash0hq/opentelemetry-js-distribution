@@ -37,7 +37,9 @@ import {
 } from '../util/configFile';
 import {
   awsDetectionEnabled,
+  isReplacedUpstreamAwsDetector,
   resourceAttributeKeysFromEnvironment,
+  upstreamAwsDetectorName,
   withoutReplacedUpstreamAwsDetectors,
 } from '../util/aws/settings';
 import {
@@ -45,6 +47,7 @@ import {
   hasOptedOut,
   parseNumericEnvironmentVariableWithDefault,
   tracesSamplerIsSet,
+  withEnvironmentVariable,
 } from '../util/environment';
 import { kafkaJsInstrumentation } from '../util/kafkajs';
 
@@ -121,18 +124,30 @@ function startSdkFromConfigFile(configFile: ConfigFile) {
   // exporters and the resource from it, and only accepts the instrumentations from us. Environment variables other
   // than those the file references via ${...} substitution are ignored, as the specification requires. This also means
   // that DASH0_DEBUG_PRINT_SPANS does not apply, and that the Dash0 resource detectors and the telemetry.distro.*
-  // attributes only apply if the file names them as detectors (see declarativeResourceDetectors.ts).
+  // attributes only apply if the file names them as detectors (see declarativeResourceDetectors.ts). dash0_aws is the
+  // exception: it runs unless DASH0_AWS_RESOURCE_DETECTION=false, whether the file names it or not.
   defaultOtlpEndpointFromCollectorBaseUrl();
   printDebugStdout(`Starting OpenTelemetry SDK from configuration file ${configFile.path}.`);
-  const installError = installDeclarativeResourceDetectors({
-    dash0_distribution: { detect: () => ({ attributes: distroResource().attributes }) },
-    dash0_kubernetes: new PodUidDetector(),
-    [serviceNameDetectorName]: new ServiceNameFallbackDetector({ declarative: true }),
-  });
+  const installError = installDeclarativeResourceDetectors(
+    {
+      dash0_distribution: { detect: () => ({ attributes: distroResource().attributes }) },
+      dash0_kubernetes: new PodUidDetector(),
+      [serviceNameDetectorName]: new ServiceNameFallbackDetector({ declarative: true }),
+    },
+    {
+      detector: new AwsDetector(),
+      enabled: awsDetectionEnabled(),
+      upstreamKept: () =>
+        withEnvironmentVariable('OTEL_NODE_RESOURCE_DETECTORS', upstreamAwsDetectorName, getResourceDetectors).filter(
+          detector => !isReplacedUpstreamAwsDetector(detector),
+        ),
+      log: line => console.error(logPrefix, line),
+    },
+  );
   if (installError) {
     console.error(
       logPrefix,
-      `Cannot register the Dash0 resource detectors for configuration files (${installError}). A configuration file that names dash0_distribution, dash0_kubernetes or dash0_service_name as a resource detector will fail to load.`,
+      `Cannot register the Dash0 resource detectors for configuration files (${installError}). AWS resource detection is off, and a configuration file that names dash0_aws, dash0_distribution, dash0_kubernetes or dash0_service_name as a resource detector will fail to load.`,
     );
   }
   const propagatorInstallError = installDeclarativePropagators({ xray: () => new AWSXRayPropagator() });

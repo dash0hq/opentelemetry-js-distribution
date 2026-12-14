@@ -816,6 +816,87 @@ describe('attach', () => {
         });
       });
 
+      describe('AWS resource detection with a config file', () => {
+        const ecsMetadata = new FakeEcsMetadataServer(ecsMetadataPort, 'ecs-fargate-service-task');
+        let appUnderTest: ChildProcessWrapper;
+
+        function ecsAppConfiguration(configFile: string): ChildProcessWrapperOptions {
+          const appConfiguration = declarativeAppConfiguration(configFile);
+          appConfiguration.env!.ECS_CONTAINER_METADATA_URI_V4 = ecsMetadata.uri;
+          return appConfiguration;
+        }
+
+        before(async () => {
+          await ecsMetadata.start();
+        });
+
+        after(async () => {
+          await ecsMetadata.stop();
+        });
+
+        afterEach(async () => {
+          await appUnderTest?.stop();
+        });
+
+        it('should add the ECS attributes without the file naming dash0_aws', async () => {
+          appUnderTest = new ChildProcessWrapper(ecsAppConfiguration('otel-config.yaml'));
+          await appUnderTest.start();
+          await waitUntil(async () => {
+            const traces = await sendHttpRequestAndFetchTraceData();
+            expectMatchingSpan(
+              traces,
+              [
+                resource => expectResourceAttribute(resource, 'service.name', 'declarative-config-test'),
+                resource => expectResourceAttribute(resource, 'cloud.platform', 'aws_ecs'),
+                resource => expectResourceAttribute(resource, 'aws.ecs.service.name', 'resdet-probe-svc'),
+              ],
+              [span => expectSpanAttribute(span, 'http.route', '/ohai')],
+            );
+          });
+        });
+
+        it('should use dash0_aws in place of aws, below the file attributes', async () => {
+          appUnderTest = new ChildProcessWrapper(ecsAppConfiguration('otel-config-aws.yaml'));
+          await appUnderTest.start();
+          await waitUntil(async () => {
+            const traces = await sendHttpRequestAndFetchTraceData();
+            expectMatchingSpan(
+              traces,
+              [
+                resource => expectResourceAttribute(resource, 'cloud.platform', 'aws_ecs'),
+                resource => expectResourceAttribute(resource, 'cloud.availability_zone', 'from-file'),
+                resource => expect(resource.attributes.map(a => a.key)).to.include('host.name'),
+              ],
+              [span => expectSpanAttribute(span, 'http.route', '/ohai')],
+            );
+          });
+          expect(appUnderTest.getCapturedStderr()).to.include(
+            'The configuration file names the upstream aws resource detector; using dash0_aws in place of its EC2, ECS and EKS detectors.',
+          );
+        });
+
+        it('should drop a dash0_aws entry with DASH0_AWS_RESOURCE_DETECTION=false', async () => {
+          const appConfiguration = ecsAppConfiguration('otel-config-dash0-aws.yaml');
+          appConfiguration.env!.DASH0_AWS_RESOURCE_DETECTION = 'false';
+          appUnderTest = new ChildProcessWrapper(appConfiguration);
+          await appUnderTest.start();
+          await waitUntil(async () => {
+            const traces = await sendHttpRequestAndFetchTraceData();
+            expectMatchingSpan(
+              traces,
+              [
+                resource => expectResourceAttribute(resource, 'service.name', 'declarative-config-test'),
+                resource => expect(resource.attributes.map(a => a.key)).to.not.include('cloud.provider'),
+              ],
+              [span => expectSpanAttribute(span, 'http.route', '/ohai')],
+            );
+          });
+          expect(appUnderTest.getCapturedStderr()).to.include(
+            'The configuration file names dash0_aws, but DASH0_AWS_RESOURCE_DETECTION=false turns it off.',
+          );
+        });
+      });
+
       describe('config file and DASH0_OTEL_COLLECTOR_BASE_URL', () => {
         let appUnderTest: ChildProcessWrapper;
 
