@@ -30,3 +30,18 @@ export function tracesSamplerIsSet(env: NodeJS.ProcessEnv = process.env): boolea
   const raw = env.OTEL_TRACES_SAMPLER;
   return raw != null && raw.trim() !== '';
 }
+
+/** Runs fn with the given environment variable set to value, and restores the previous value afterwards. */
+export function withEnvironmentVariable<T>(name: string, value: string, fn: () => T): T {
+  const previous = process.env[name];
+  process.env[name] = value;
+  try {
+    return fn();
+  } finally {
+    if (previous === undefined) {
+      delete process.env[name];
+    } else {
+      process.env[name] = previous;
+    }
+  }
+}

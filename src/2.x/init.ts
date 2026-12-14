@@ -25,6 +25,7 @@ import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node';
 import { installDeclarativePropagators } from './declarativePropagators';
 import { installDeclarativeResourceDetectors, serviceNameDetectorName } from './declarativeResourceDetectors';
 import { installDeclarativeSamplerDefault } from './declarativeSampler';
+import AwsDetector from './detectors/node/opentelemetry-resource-detector-aws';
 import PodUidDetector from './detectors/node/opentelemetry-resource-detector-kubernetes-pod';
 import ServiceNameFallbackDetector from './detectors/node/opentelemetry-resource-detector-service-name-fallback';
 import { createPropagator } from './propagator';
@@ -34,6 +35,11 @@ import {
   resolveConfigFile,
   withConfigFileInEnv,
 } from '../util/configFile';
+import {
+  awsDetectionEnabled,
+  resourceAttributeKeysFromEnvironment,
+  withoutReplacedUpstreamAwsDetectors,
+} from '../util/aws/settings';
 import {
   hasOptedIn,
   hasOptedOut,
@@ -234,13 +240,24 @@ function distroResource() {
 
 function resourceDetectors(): ResourceDetector[] {
   // Copy the behavior of the NodeSDK constructor with regard to resource detectors and OTEL_NODE_RESOURCE_DETECTORS,
-  // but add the pod uid detector.
+  // but add the Dash0 detectors.
   // https://github.com/open-telemetry/opentelemetry-js/blob/6f753cca7e48466d8dad1ddf372f0e6caa60c256/experimental/packages/opentelemetry-sdk-node/src/sdk.ts#L247-L257
+  const awsEnabled = awsDetectionEnabled();
   let detectors: ResourceDetector[];
-  if (getStringFromEnv('OTEL_NODE_RESOURCE_DETECTORS')) {
+  const configuredDetectors = getStringFromEnv('OTEL_NODE_RESOURCE_DETECTORS');
+  if (configuredDetectors) {
     detectors = getResourceDetectors();
+    if (awsEnabled) {
+      detectors = withoutReplacedUpstreamAwsDetectors(detectors, configuredDetectors, line =>
+        console.error(logPrefix, line),
+      );
+    }
   } else {
     detectors = [envDetector, processDetector, containerDetector, hostDetector];
+  }
+  if (awsEnabled) {
+    // After the generic detectors, so that host.id is the instance ID.
+    detectors.push(new AwsDetector({ explicitKeys: () => resourceAttributeKeysFromEnvironment(process.env) }));
   }
   detectors.push(new PodUidDetector());
   detectors.push(new ServiceNameFallbackDetector());
