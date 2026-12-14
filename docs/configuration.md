@@ -10,6 +10,7 @@ Alternatively, the OpenTelemetry SDK can be configured with a [declarative confi
 | `DASH0_OTEL_COLLECTOR_BASE_URL` | none | Base URL of the collector that telemetry is sent to. |
 | `DASH0_DISABLE` | `false` | Disables the distribution entirely. |
 | `DASH0_AUTOMATIC_SERVICE_NAME` | `true` | Derives the service name and version from `package.json`. |
+| `DASH0_AWS_RESOURCE_DETECTION` | `true` | Adds resource attributes that describe the AWS platform. |
 | `DASH0_BOOTSTRAP_SPAN` | none | Emits a span with this name at startup. |
 | `DASH0_DEBUG` | `false` | Prints debug log output. |
 | `DASH0_DEBUG_PRINT_SPANS` | `false` | Prints all spans to `stdout`. |
@@ -46,6 +47,27 @@ This behavior is disabled in any of these cases:
 * The environment variable `DASH0_AUTOMATIC_SERVICE_NAME=false` is set.
 
 With a configuration file, use the `dash0_service_name` resource detector instead (see [Resource detection](resource-detection.md)).
+
+### DASH0_AWS_RESOURCE_DETECTION
+
+On AWS, the distribution adds resource attributes that describe where the application runs: `cloud.provider`, `cloud.platform`, `cloud.region`, `cloud.availability_zone` and `cloud.account.id`, and more depending on the platform.
+This is on by default, with or without a configuration file.
+See [Resource detection](resource-detection.md#aws) for the attributes on each platform.
+
+* On EC2, it reads the DMI files in `/sys/class/dmi/id` and `/run/cloud-init/instance-data.json`, and asks the instance metadata service (IMDSv2) only for what those files lack, with a timeout of one second and no retries.
+  It sets `host.id` to the instance ID and `host.name` to its hostname, along with `host.type`, `host.image.id` and `cloud.resource_id`.
+  With `AWS_EC2_METADATA_DISABLED=true`, it does not call IMDS.
+* On ECS, it calls the task metadata endpoint and sets the `aws.ecs.*` and `container.*` attributes, `cloud.resource_id` (the container ARN), `aws.ecs.service.name` for a task that a service launched, and the `aws.log.*` attributes for a container that uses the `awslogs` log driver.
+  Exports wait for this call to finish.
+* On Lambda, and on Kubernetes including EKS, it adds nothing. On EKS, the Dash0 operator sets these attributes.
+* Anywhere else, it adds nothing and makes no network call.
+
+Attributes set with `OTEL_RESOURCE_ATTRIBUTES`, or in a configuration file, take precedence.
+If `OTEL_NODE_RESOURCE_DETECTORS` (with `aws` or `all`) or a configuration file (with `aws`) names the upstream AWS resource detectors, the distribution uses its own detector in place of the EC2, ECS and EKS ones, keeps the Lambda and Elastic Beanstalk ones, and logs a line saying so.
+
+Set `DASH0_AWS_RESOURCE_DETECTION=false` to turn this off.
+`OTEL_NODE_RESOURCE_DETECTORS` then turns on the upstream AWS detectors as it names them.
+The variable also wins over a configuration file that names the `dash0_aws` detector: the distribution drops that entry and logs a warning.
 
 ### DASH0_BOOTSTRAP_SPAN
 

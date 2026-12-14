@@ -20,6 +20,34 @@ This behavior can be disabled either
 * by setting an explicit service name using the `OTEL_RESOURCE_ATTRIBUTES` environment variable (using the `service.name` attribute key), or
 * by setting the environment variable `DASH0_AUTOMATIC_SERVICE_NAME=false`.
 
+### <a id="DASH0_AWS_RESOURCE_DETECTION">DASH0_AWS_RESOURCE_DETECTION</a>
+
+On AWS, the distribution adds resource attributes that describe where the application runs: `cloud.provider`,
+`cloud.platform`, `cloud.region`, `cloud.availability_zone` and `cloud.account.id`, and more depending on the platform.
+This is on by default, with or without a configuration file.
+
+* On EC2, it reads the DMI files in `/sys/class/dmi/id` and `/run/cloud-init/instance-data.json`, and asks the instance
+  metadata service (IMDSv2) only for what those files lack, with a timeout of one second and no retries.
+  It sets `host.id` to the instance ID and `host.name` to its hostname, along with `host.type`, `host.image.id`
+  and `cloud.resource_id`.
+  With `AWS_EC2_METADATA_DISABLED=true`, it does not call IMDS.
+* On ECS, it calls the task metadata endpoint and sets the `aws.ecs.*` and `container.*` attributes, `cloud.resource_id`
+  (the container ARN), `aws.ecs.service.name` for a task that a service launched, and the `aws.log.*` attributes for a
+  container that uses the `awslogs` log driver.
+  Exports wait for this call to finish.
+* On Lambda, and on Kubernetes including EKS, it adds nothing. On EKS, the Dash0 operator sets these attributes.
+* Anywhere else, it adds nothing and makes no network call.
+
+Attributes set with `OTEL_RESOURCE_ATTRIBUTES`, or in a configuration file, take precedence.
+If `OTEL_NODE_RESOURCE_DETECTORS` (with `aws` or `all`) or a configuration file (with `aws`) names the upstream AWS
+resource detectors, the distribution uses its own detector in place of the EC2, ECS and EKS ones, keeps the Lambda and
+Elastic Beanstalk ones, and logs a line saying so.
+
+Set `DASH0_AWS_RESOURCE_DETECTION=false` to turn this off.
+`OTEL_NODE_RESOURCE_DETECTORS` then turns on the upstream AWS detectors as it names them.
+The variable also wins over a configuration file that names the `dash0_aws` detector: the distribution drops that entry
+and logs a warning.
+
 ### <a id="DASH0_BOOTSTRAP_SPAN">DASH0_BOOTSTRAP_SPAN</a>
 
 If set, the distribution will create a span immediately at startup with the span name set to the
@@ -144,6 +172,9 @@ resource:
       - dash0_service_name: {}
 ```
 
+* `dash0_aws` adds the AWS resource attributes described in
+  [DASH0_AWS_RESOURCE_DETECTION](#DASH0_AWS_RESOURCE_DETECTION).
+  It runs whether or not the file names it, unless `DASH0_AWS_RESOURCE_DETECTION=false` is set.
 * `dash0_distribution` adds the `telemetry.distro.name` and `telemetry.distro.version` resource attributes.
 * `dash0_kubernetes` adds the `k8s.pod.uid` resource attribute when running in Kubernetes.
 * `dash0_service_name` sets `service.name` if no other service name is configured, ignoring the `unknown_service`
@@ -194,7 +225,8 @@ Because the file defines the whole SDK, the following do not apply when a config
   instead.
 
 These continue to work as described above:
-[DASH0_BOOTSTRAP_SPAN](#DASH0_BOOTSTRAP_SPAN), [DASH0_DEBUG](#DASH0_DEBUG), [DASH0_DISABLE](#DASH0_DISABLE),
+[DASH0_AWS_RESOURCE_DETECTION](#DASH0_AWS_RESOURCE_DETECTION), [DASH0_BOOTSTRAP_SPAN](#DASH0_BOOTSTRAP_SPAN),
+[DASH0_DEBUG](#DASH0_DEBUG), [DASH0_DISABLE](#DASH0_DISABLE),
 [DASH0_ENABLE_FS_INSTRUMENTATION](#DASH0_ENABLE_FS_INSTRUMENTATION),
 [DASH0_FLUSH_ON_SIGTERM_SIGINT](#DASH0_FLUSH_ON_SIGTERM_SIGINT),
 [DASH0_FLUSH_ON_EMPTY_EVENT_LOOP](#DASH0_FLUSH_ON_EMPTY_EVENT_LOOP), and
