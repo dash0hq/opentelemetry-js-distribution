@@ -1,0 +1,36 @@
+{
+  "cloud.provider": "aws",
+  "cloud.platform": "aws_ecs",
+  "cloud.region": "us-west-2",
+  "cloud.availability_zone": "us-west-2a",
+  "cloud.account.id": "123456789012",
+  "cloud.resource_id": "arn:aws:ecs:us-west-2:123456789012:container/resdet-probe/0123456789abcdef0123456789abcde3/00000000-0000-4000-8000-000000000004",
+  "aws.ecs.cluster.arn": "arn:aws:ecs:us-west-2:123456789012:cluster/resdet-probe",
+  "aws.ecs.container.arn": "arn:aws:ecs:us-west-2:123456789012:container/resdet-probe/0123456789abcdef0123456789abcde3/00000000-0000-4000-8000-000000000004",
+  "aws.ecs.launchtype": "ec2",
+  "aws.ecs.task.arn": "arn:aws:ecs:us-west-2:123456789012:task/resdet-probe/0123456789abcdef0123456789abcde3",
+  "aws.ecs.task.family": "resdet-probe-ec2",
+  "aws.ecs.task.id": "0123456789abcdef0123456789abcde3",
+  "aws.ecs.task.revision": "1",
+  "host.id": "i-0123456789abcdef4",
+  "host.type": "t3.small",
+  "container.id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde2",
+  "container.name": "ecs-resdet-probe-ec2-1-probe-0123456789abcdef0123",
+  "container.image.id": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde3",
+  "container.image.name": "public.ecr.aws/amazonlinux/amazonlinux",
+  "container.image.tags": [
+    "2023"
+  ],
+  "aws.log.group.names": [
+    "/resdet-probe"
+  ],
+  "aws.log.group.arns": [
+    "arn:aws:logs:us-west-2:123456789012:log-group:/resdet-probe"
+  ],
+  "aws.log.stream.names": [
+    "ec2/probe/0123456789abcdef0123456789abcde3"
+  ],
+  "aws.log.stream.arns": [
+    "arn:aws:logs:us-west-2:123456789012:log-group:/resdet-probe:log-stream:ec2/probe/0123456789abcdef0123456789abcde3"
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "base64_encoded_keys": [],
+  "ds": {
+    "_doc": "EXPERIMENTAL: The structure and format of content scoped under the 'ds' key may change in subsequent releases of cloud-init.",
+    "_metadata_api_version": "2021-03-23",
+    "dynamic": {
+      "instance-identity": {
+        "document": {
+          "accountId": "123456789012",
+          "architecture": "x86_64",
+          "availabilityZone": "us-west-2a",
+          "billingProducts": null,
+          "devpayProductCodes": null,
+          "imageId": "ami-0123456789abcdef3",
+          "instanceId": "i-0123456789abcdef2",
+          "instanceType": "t3.micro",
+          "kernelId": null,
+          "marketplaceProductCodes": null,
+          "pendingTime": "2026-12-10T23:17:17Z",
+          "privateIp": "192.0.2.30",
+          "ramdiskId": null,
+          "region": "us-west-2",
+          "version": "2017-09-30"
+        },
+        "pkcs7": [
+          "RklYVFVSRS1TSUdOQVRVUkUtUkVNT1ZFRA=="
+        ],
+        "rsa2048": [
+          "RklYVFVSRS1TSUdOQVRVUkUtUkVNT1ZFRA=="
+        ],
+        "signature": [
+          "RklYVFVSRS1TSUdOQVRVUkUtUkVNT1ZFRA=="
+        ]
+      }
+    },
+    "meta-data": {
+      "ami-id": "ami-0123456789abcdef3",
+      "ami-launch-index": "0",
+      "ami-manifest-path": "(unknown)",
+      "block-device-mapping": {
+        "ami": "sda1",
+        "ephemeral0": "sdb",
+        "ephemeral1": "sdc",
+        "root": "/dev/sda1"
+      },
+      "events": {
+        "maintenance": {
+          "history": "[]",
+          "scheduled": "[]"
+        }
+      },
+      "hostname": "ip-192-0-2-30.us-west-2.compute.internal",
+      "identity-credentials": {
+        "ec2": {
+          "info": {
+            "AccountId": "123456789012",
+            "Code": "Success",
+            "LastUpdated": "2026-12-10T23:17:18Z"
+          }
+        }
+      },
+      "instance-action": "none",
+      "instance-id": "i-0123456789abcdef2",
+      "instance-life-cycle": "on-demand",
+      "instance-type": "t3.micro",
+      "local-hostname": "ip-192-0-2-30.us-west-2.compute.internal",
+      "local-ipv4": "192.0.2.30",
+      "mac": "02:00:00:00:00:03",
+      "metrics": {
+        "vhostmd": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+      },
+      "network": {
+        "interfaces": {
+          "macs": {
+            "02:00:00:00:00:03": {
+              "device-number": "0",
+              "interface-id": "eni-0123456789abcdef3",
+              "ipv4-associations": {
+                "198.51.100.30": "192.0.2.30"
+              },
+              "local-hostname": "ip-192-0-2-30.us-west-2.compute.internal",
+              "local-ipv4s": "192.0.2.30",
+              "mac": "02:00:00:00:00:03",
+              "owner-id": "123456789012",
+              "public-hostname": "ec2-198-51-100-30.us-west-2.compute.amazonaws.com",
+              "public-ipv4s": "198.51.100.30",
+              "security-group-ids": "sg-0123456789abcdef1",
+              "security-groups": "default",
+              "subnet-id": "subnet-0123456789abcdef1",
+              "subnet-ipv4-cidr-block": "198.18.1.0/20",
+              "vpc-id": "vpc-0123456789abcdef1",
+              "vpc-ipv4-cidr-block": "198.18.2.0/16",
+              "vpc-ipv4-cidr-blocks": "198.18.2.0/16"
+            }
+          }
+        }
+      },
+      "placement": {
+        "availability-zone": "us-west-2a",
+        "availability-zone-id": "usw2-az2",
+        "region": "us-west-2"
+      },
+      "profile": "default-hvm",
+      "public-hostname": "ec2-198-51-100-30.us-west-2.compute.amazonaws.com",
+      "public-ipv4": "198.51.100.30",
+      "reservation-id": "r-0123456789abcdef3",
+      "security-groups": "default",
+      "services": {
+        "domain": "amazonaws.com",
+        "partition": "aws"
+      }
+    }
+  },
+  "merged_cfg": "redacted for non-root user",
+  "merged_system_cfg": "redacted for non-root user",
+  "sensitive_keys": [
+    "merged_cfg",
+    "merged_system_cfg"
+  ],
+  "sys_info": {
+    "dist": [
+      "ubuntu",
+      "24.04",
+      "noble"
+    ],
+    "platform": "Linux-7.0.0-1021-aws-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "release": "7.0.0-1021-aws",
+    "system": "Linux",
+    "uname": [
+      "Linux",
+      "ubuntu",
+      "7.0.0-1021-aws",
+      "#22~24.04.1-Ubuntu SMP PREEMPT Wed Dec  2 14:32:18 UTC 2026",
+      "x86_64",
+      "x86_64"
+    ],
+    "variant": "ubuntu"
+  },
+  "v1": {
+    "_beta_keys": [
+      "subplatform"
+    ],
+    "availability-zone": "us-west-2a",
+    "availability_zone": "us-west-2a",
+    "cloud-name": "aws",
+    "cloud_id": "aws",
+    "cloud_name": "aws",
+    "distro": "ubuntu",
+    "distro_release": "noble",
+    "distro_version": "24.04",
+    "instance-id": "i-0123456789abcdef2",
+    "instance_id": "i-0123456789abcdef2",
+    "kernel_release": "7.0.0-1021-aws",
+    "local-hostname": "ip-192-0-2-30",
+    "local_hostname": "ip-192-0-2-30",
+    "machine": "x86_64",
+    "platform": "ec2",
+    "public_ssh_keys": [],
+    "python_version": "3.12.3",
+    "region": "us-west-2",
+    "subplatform": "metadata (http://169.254.169.254)",
+    "system_platform": "Linux-7.0.0-1021-aws-x86_64-with-glibc2.39",
+    "variant": "ubuntu"
+  }
+}

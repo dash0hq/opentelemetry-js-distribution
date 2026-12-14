@@ -1,0 +1,81 @@
+{
+  "Cluster": "arn:aws:ecs:us-west-2:123456789012:cluster/resdet-probe",
+  "TaskARN": "arn:aws:ecs:us-west-2:123456789012:task/resdet-probe/0123456789abcdef0123456789abcde1",
+  "Family": "resdet-probe-fargate",
+  "Revision": "1",
+  "DesiredStatus": "RUNNING",
+  "KnownStatus": "RUNNING",
+  "Limits": {
+    "CPU": 0.25,
+    "Memory": 512
+  },
+  "PullStartedAt": "2026-12-10T23:17:57.620615215Z",
+  "PullStoppedAt": "2026-12-10T23:18:01.448001594Z",
+  "AvailabilityZone": "us-west-2a",
+  "LaunchType": "FARGATE",
+  "Containers": [
+    {
+      "DockerId": "0123456789abcdef0123456789abcde1-2112007601",
+      "Name": "probe",
+      "DockerName": "probe",
+      "Image": "public.ecr.aws/amazonlinux/amazonlinux:2023",
+      "ImageID": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde1",
+      "Labels": {
+        "com.amazonaws.ecs.cluster": "arn:aws:ecs:us-west-2:123456789012:cluster/resdet-probe",
+        "com.amazonaws.ecs.container-name": "probe",
+        "com.amazonaws.ecs.task-arn": "arn:aws:ecs:us-west-2:123456789012:task/resdet-probe/0123456789abcdef0123456789abcde1",
+        "com.amazonaws.ecs.task-definition-family": "resdet-probe-fargate",
+        "com.amazonaws.ecs.task-definition-version": "1"
+      },
+      "DesiredStatus": "RUNNING",
+      "KnownStatus": "RUNNING",
+      "Limits": {
+        "CPU": 2,
+        "Memory": 256
+      },
+      "CreatedAt": "2026-12-10T23:18:03.520259301Z",
+      "StartedAt": "2026-12-10T23:18:03.520259301Z",
+      "Type": "NORMAL",
+      "LogDriver": "awslogs",
+      "LogOptions": {
+        "awslogs-group": "/resdet-probe",
+        "awslogs-region": "us-west-2",
+        "awslogs-stream": "fargate/probe/0123456789abcdef0123456789abcde1",
+        "mode": "non-blocking"
+      },
+      "ContainerARN": "arn:aws:ecs:us-west-2:123456789012:container/resdet-probe/0123456789abcdef0123456789abcde1/00000000-0000-4000-8000-000000000001",
+      "Networks": [
+        {
+          "NetworkMode": "awsvpc",
+          "IPv4Addresses": [
+            "192.0.2.50"
+          ],
+          "AttachmentIndex": 0,
+          "MACAddress": "02:00:00:00:00:05",
+          "IPv4SubnetCIDRBlock": "198.18.1.0/20",
+          "DomainNameServers": [
+            "192.0.2.60"
+          ],
+          "DomainNameSearchList": [
+            "us-west-2.compute.internal"
+          ],
+          "PrivateDNSName": "ip-192-0-2-50.us-west-2.compute.internal",
+          "SubnetGatewayIpv4Address": "192.0.2.70/20"
+        }
+      ],
+      "Snapshotter": "overlayfs"
+    }
+  ],
+  "Group": "family:resdet-probe-fargate",
+  "ClockDrift": {
+    "ClockErrorBound": 0.689917,
+    "ReferenceTimestamp": "2026-12-10T23:17:26Z",
+    "ClockSynchronizationStatus": "SYNCHRONIZED"
+  },
+  "EphemeralStorageMetrics": {
+    "Utilized": 211,
+    "Reserved": 20496
+  },
+  "FaultInjectionEnabled": false,
+  "AvailabilityZoneID": "usw2-az2"
+}
