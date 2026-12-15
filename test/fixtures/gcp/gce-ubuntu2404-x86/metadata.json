@@ -1,0 +1,13 @@
+{
+  "responses": {
+    "project/project-id": "example-project",
+    "project/numeric-project-id": "123456789012",
+    "instance/id": "1234567890123456002",
+    "instance/name": "example-ubuntu2404-x86",
+    "instance/hostname": "example-ubuntu2404-x86.us-central1-a.c.example-project.internal",
+    "instance/zone": "projects/123456789012/zones/us-central1-a",
+    "instance/machine-type": "projects/123456789012/machineTypes/e2-small",
+    "instance/image": "projects/ubuntu-os-cloud/global/images/ubuntu-2404-noble-amd64-v20261210",
+    "instance/cpu-platform": "Intel Broadwell"
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "cloud.provider": "gcp",
+  "cloud.platform": "gcp_compute_engine"
+}
