@@ -23,7 +23,11 @@ import { AlwaysOnSampler, BatchSpanProcessor, Sampler, SpanProcessor } from '@op
 import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node';
 
 import { installDeclarativePropagators } from './declarativePropagators';
-import { installDeclarativeResourceDetectors, serviceNameDetectorName } from './declarativeResourceDetectors';
+import {
+  CloudDetectorTier,
+  installDeclarativeResourceDetectors,
+  serviceNameDetectorName,
+} from './declarativeResourceDetectors';
 import { installDeclarativeSamplerDefault } from './declarativeSampler';
 import AwsDetector from './detectors/node/opentelemetry-resource-detector-aws';
 import Dash0GcpDetector from './detectors/node/opentelemetry-resource-detector-gcp';
@@ -38,12 +42,23 @@ import {
 } from '../util/configFile';
 import {
   awsDetectionEnabled,
+  awsDetectorName,
+  awsDisabledButNamedMessage,
   isReplacedUpstreamAwsDetector,
   resourceAttributeKeysFromEnvironment,
   upstreamAwsDetectorName,
+  upstreamAwsReplacedMessage,
   withoutReplacedUpstreamAwsDetectors,
 } from '../util/aws/settings';
-import { gcpDetectionEnabled, replacesUpstreamGcpDetector, withoutUpstreamGcpDetector } from '../util/gcp/settings';
+import {
+  gcpDetectionEnabled,
+  gcpDetectorName,
+  gcpDisabledButNamedMessage,
+  replacesUpstreamGcpDetector,
+  upstreamGcpDetectorName,
+  upstreamGcpReplacedMessage,
+  withoutUpstreamGcpDetector,
+} from '../util/gcp/settings';
 import {
   hasOptedIn,
   hasOptedOut,
@@ -126,8 +141,8 @@ function startSdkFromConfigFile(configFile: ConfigFile) {
   // exporters and the resource from it, and only accepts the instrumentations from us. Environment variables other
   // than those the file references via ${...} substitution are ignored, as the specification requires. This also means
   // that DASH0_DEBUG_PRINT_SPANS does not apply, and that the Dash0 resource detectors and the telemetry.distro.*
-  // attributes only apply if the file names them as detectors (see declarativeResourceDetectors.ts). dash0_aws is the
-  // exception: it runs unless DASH0_AWS_RESOURCE_DETECTION=false, whether the file names it or not.
+  // attributes only apply if the file names them as detectors (see declarativeResourceDetectors.ts). dash0_aws and
+  // dash0_gcp are the exception: each runs unless its opt-out variable is false, whether the file names it or not.
   defaultOtlpEndpointFromCollectorBaseUrl();
   printDebugStdout(`Starting OpenTelemetry SDK from configuration file ${configFile.path}.`);
   const installError = installDeclarativeResourceDetectors(
@@ -136,20 +151,12 @@ function startSdkFromConfigFile(configFile: ConfigFile) {
       dash0_kubernetes: new PodUidDetector(),
       [serviceNameDetectorName]: new ServiceNameFallbackDetector({ declarative: true }),
     },
-    {
-      detector: new AwsDetector(),
-      enabled: awsDetectionEnabled(),
-      upstreamKept: () =>
-        withEnvironmentVariable('OTEL_NODE_RESOURCE_DETECTORS', upstreamAwsDetectorName, getResourceDetectors).filter(
-          detector => !isReplacedUpstreamAwsDetector(detector),
-        ),
-      log: line => console.error(logPrefix, line),
-    },
+    cloudDetectorTiers(),
   );
   if (installError) {
     console.error(
       logPrefix,
-      `Cannot register the Dash0 resource detectors for configuration files (${installError}). AWS resource detection is off, and a configuration file that names dash0_aws, dash0_distribution, dash0_kubernetes or dash0_service_name as a resource detector will fail to load.`,
+      `Cannot register the Dash0 resource detectors for configuration files (${installError}). AWS and GCP resource detection are off, and a configuration file that names dash0_aws, dash0_gcp, dash0_distribution, dash0_kubernetes or dash0_service_name as a resource detector will fail to load.`,
     );
   }
   const propagatorInstallError = installDeclarativePropagators({ xray: () => new AWSXRayPropagator() });
@@ -177,6 +184,40 @@ function startSdkFromConfigFile(configFile: ConfigFile) {
   configuredInstrumentations.flat().forEach(instrumentation => instrumentation.setMeterProvider(meterProvider));
   printDebugStdout('OpenTelemetry SDK started from configuration file.');
   return sdk;
+}
+
+/** Returns dash0_aws and dash0_gcp for a configuration file, with the upstream detectors each replaces or keeps. */
+function cloudDetectorTiers(): CloudDetectorTier[] {
+  const log = (line: string) => console.error(logPrefix, line);
+  const upstream = (name: string) =>
+    withEnvironmentVariable('OTEL_NODE_RESOURCE_DETECTORS', name, getResourceDetectors);
+  return [
+    {
+      name: awsDetectorName,
+      upstreamName: upstreamAwsDetectorName,
+      detector: new AwsDetector(),
+      enabled: awsDetectionEnabled(),
+      upstreamKept: () =>
+        upstream(upstreamAwsDetectorName).filter(detector => !isReplacedUpstreamAwsDetector(detector)),
+      upstreamReplacedMessage: () => upstreamAwsReplacedMessage('The configuration file', upstreamAwsDetectorName),
+      disabledButNamedMessage: awsDisabledButNamedMessage,
+      log,
+    },
+    {
+      name: gcpDetectorName,
+      upstreamName: upstreamGcpDetectorName,
+      detector: new Dash0GcpDetector(),
+      enabled: gcpDetectionEnabled(),
+      // On the platforms dash0_gcp leaves to upstream, a gcp entry runs the upstream GCP detector.
+      upstreamKept: () => (replacesUpstreamGcpDetector() ? [] : upstream(upstreamGcpDetectorName)),
+      upstreamReplacedMessage: () =>
+        replacesUpstreamGcpDetector()
+          ? upstreamGcpReplacedMessage('The configuration file', upstreamGcpDetectorName)
+          : undefined,
+      disabledButNamedMessage: gcpDisabledButNamedMessage,
+      log,
+    },
+  ];
 }
 
 function instrumentations() {

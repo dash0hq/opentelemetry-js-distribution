@@ -1019,6 +1019,114 @@ describe('attach', () => {
         });
       });
 
+      describe('GCP resource detection with a config file', () => {
+        const cloudRun = FakeGcpMetadataServer.fixture('cloud-run-service-gen2');
+        // The upstream GCP detector, kept on App Engine, first checks that the server answers for instance.
+        const gcpMetadata = new FakeGcpMetadataServer(gcpMetadataPort, { ...cloudRun.responses, instance: '{}' });
+        let appUnderTest: ChildProcessWrapper;
+
+        function gcpAppConfiguration(
+          configFile: string,
+          platformEnv: Record<string, string> = cloudRun.env,
+        ): ChildProcessWrapperOptions {
+          const appConfiguration = declarativeAppConfiguration(configFile);
+          // The app's own variables win, e.g. PORT, which Cloud Run sets too.
+          appConfiguration.env = { ...platformEnv, ...appConfiguration.env, GCE_METADATA_HOST: gcpMetadata.host };
+          return appConfiguration;
+        }
+
+        before(async () => {
+          await gcpMetadata.start();
+        });
+
+        after(async () => {
+          await gcpMetadata.stop();
+        });
+
+        afterEach(async () => {
+          await appUnderTest?.stop();
+        });
+
+        it('should add the Cloud Run attributes without the file naming dash0_gcp', async () => {
+          appUnderTest = new ChildProcessWrapper(gcpAppConfiguration('otel-config.yaml'));
+          await appUnderTest.start();
+          await waitUntil(async () => {
+            const traces = await sendHttpRequestAndFetchTraceData();
+            expectMatchingSpan(
+              traces,
+              [
+                resource => expectResourceAttribute(resource, 'service.name', 'declarative-config-test'),
+                resource => expectResourceAttribute(resource, 'cloud.platform', 'gcp_cloud_run'),
+                resource => expectResourceAttribute(resource, 'cloud.account.id', 'example-project'),
+                resource => expectResourceAttribute(resource, 'faas.name', 'example-service-gen2'),
+              ],
+              [span => expectSpanAttribute(span, 'http.route', '/ohai')],
+            );
+          });
+        });
+
+        it('should use dash0_gcp in place of gcp, below the file attributes', async () => {
+          appUnderTest = new ChildProcessWrapper(gcpAppConfiguration('otel-config-gcp.yaml'));
+          await appUnderTest.start();
+          await waitUntil(async () => {
+            const traces = await sendHttpRequestAndFetchTraceData();
+            expectMatchingSpan(
+              traces,
+              [
+                resource => expectResourceAttribute(resource, 'cloud.platform', 'gcp_cloud_run'),
+                resource => expectResourceAttribute(resource, 'cloud.region', 'from-file'),
+                resource => expect(resource.attributes.map(a => a.key)).to.include('host.name'),
+              ],
+              [span => expectSpanAttribute(span, 'http.route', '/ohai')],
+            );
+          });
+          expect(appUnderTest.getCapturedStderr()).to.include(
+            'The configuration file names the upstream gcp resource detector; using dash0_gcp in place of the upstream GCP detector.',
+          );
+        });
+
+        it('should run the upstream gcp detector on App Engine', async () => {
+          appUnderTest = new ChildProcessWrapper(
+            gcpAppConfiguration('otel-config-gcp.yaml', FakeGcpMetadataServer.fixture('app-engine').env),
+          );
+          await appUnderTest.start();
+          await waitUntil(async () => {
+            const traces = await sendHttpRequestAndFetchTraceData();
+            expectMatchingSpan(
+              traces,
+              [
+                resource => expectResourceAttribute(resource, 'cloud.platform', 'gcp_app_engine'),
+                resource => expectResourceAttribute(resource, 'faas.name', 'default'),
+                resource => expectResourceAttribute(resource, 'cloud.region', 'from-file'),
+              ],
+              [span => expectSpanAttribute(span, 'http.route', '/ohai')],
+            );
+          });
+          expect(appUnderTest.getCapturedStderr()).to.not.include('dash0_gcp');
+        });
+
+        it('should drop a dash0_gcp entry with DASH0_GCP_RESOURCE_DETECTION=false', async () => {
+          const appConfiguration = gcpAppConfiguration('otel-config-dash0-gcp.yaml');
+          appConfiguration.env!.DASH0_GCP_RESOURCE_DETECTION = 'false';
+          appUnderTest = new ChildProcessWrapper(appConfiguration);
+          await appUnderTest.start();
+          await waitUntil(async () => {
+            const traces = await sendHttpRequestAndFetchTraceData();
+            expectMatchingSpan(
+              traces,
+              [
+                resource => expectResourceAttribute(resource, 'service.name', 'declarative-config-test'),
+                resource => expect(resource.attributes.map(a => a.key)).to.not.include('cloud.provider'),
+              ],
+              [span => expectSpanAttribute(span, 'http.route', '/ohai')],
+            );
+          });
+          expect(appUnderTest.getCapturedStderr()).to.include(
+            'The configuration file names dash0_gcp, but DASH0_GCP_RESOURCE_DETECTION=false turns it off.',
+          );
+        });
+      });
+
       describe('config file and DASH0_OTEL_COLLECTOR_BASE_URL', () => {
         let appUnderTest: ChildProcessWrapper;
 

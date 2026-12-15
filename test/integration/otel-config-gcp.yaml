@@ -1,0 +1,35 @@
+# Like otel-config.yaml, but naming the upstream gcp resource detector, which dash0_gcp takes the place of, and
+# setting an attribute dash0_gcp would otherwise set.
+file_format: '1.0'
+resource:
+  attributes:
+    - name: service.name
+      value: declarative-config-test
+    - name: cloud.region
+      value: from-file
+  detection/development:
+    detectors:
+      - host: {}
+      - gcp: {}
+tracer_provider:
+  processors:
+    - batch:
+        schedule_delay: 20
+        exporter:
+          otlp_http:
+            endpoint: ${TEST_COLLECTOR_BASE_URL}/v1/traces
+meter_provider:
+  readers:
+    - periodic:
+        interval: 100
+        timeout: 90
+        exporter:
+          otlp_http:
+            endpoint: ${TEST_COLLECTOR_BASE_URL}/v1/metrics
+logger_provider:
+  processors:
+    - batch:
+        schedule_delay: 20
+        exporter:
+          otlp_http:
+            endpoint: ${TEST_COLLECTOR_BASE_URL}/v1/logs
