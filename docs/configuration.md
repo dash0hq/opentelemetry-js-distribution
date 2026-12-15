@@ -17,6 +17,7 @@ Alternatively, the OpenTelemetry SDK can be configured with a [declarative confi
 | `DASH0_ENABLE_FS_INSTRUMENTATION` | `false` | Enables spans for file system access. |
 | `DASH0_FLUSH_ON_EMPTY_EVENT_LOOP` | `true` | Flushes telemetry when the event loop is empty. |
 | `DASH0_FLUSH_ON_SIGTERM_SIGINT` | `false` | Flushes telemetry on `SIGTERM` and `SIGINT`. |
+| `DASH0_GCP_RESOURCE_DETECTION` | `true` | Adds resource attributes that describe the Google Cloud platform. |
 
 ### DASH0_OTEL_COLLECTOR_BASE_URL
 
@@ -109,6 +110,28 @@ After the SDK shutdown has completed, or after the 500 millisecond timeout, whic
 
 This option can be helpful if you care about telemetry that is produced shortly before the process terminates.
 Do not use this option if the application has its own handler for `SIGTERM` or `SIGINT`, because the distribution's handler, and in particular re-raising the signal, might interfere with the application's own signal handler.
+
+### DASH0_GCP_RESOURCE_DETECTION
+
+On Google Cloud, the distribution adds resource attributes that describe where the application runs: `cloud.provider`, `cloud.platform`, `cloud.region`, `cloud.account.id` (the project ID) and `cloud.resource_id`, and more depending on the platform.
+This is on by default, with or without a configuration file.
+See [Resource detection](resource-detection.md#google-cloud) for the attributes on each platform.
+
+* On Compute Engine, recognized by the DMI file `/sys/class/dmi/id/product_name`, it sets `host.id` to the instance ID and `host.name` to the instance name, along with `cloud.availability_zone`, `host.type`, `host.image.name` and the `gcp.gce.*` attributes.
+* On Cloud Run services, jobs and functions, recognized by their environment variables, it sets `faas.name`, `faas.instance`, `faas.version` for a service, and the `gcp.cloud_run.job.*` attributes for a job.
+  It sets no `host.*` attributes and no availability zone there.
+* It asks the metadata server for the project ID and the rest, at `GCE_METADATA_HOST` if set, with one request per value, a timeout of one second for all of them, and no retries.
+  Exports wait for these calls to finish.
+* On Kubernetes including GKE, on Cloud Functions (1st gen), on App Engine and on Cloud Run worker pools, it adds nothing. On GKE, the Dash0 operator sets these attributes.
+* Anywhere else, it adds nothing and makes no network call.
+
+Attributes set with `OTEL_RESOURCE_ATTRIBUTES`, or in a configuration file, take precedence.
+If `OTEL_NODE_RESOURCE_DETECTORS` (with `gcp` or `all`) or a configuration file (with `gcp`) names the upstream GCP resource detector, the distribution uses its own detector in its place and logs a line saying so.
+On Cloud Functions (1st gen), App Engine and Cloud Run worker pools, it keeps the upstream detector instead.
+
+Set `DASH0_GCP_RESOURCE_DETECTION=false` to turn this off.
+`OTEL_NODE_RESOURCE_DETECTORS` then turns on the upstream GCP detector as it names it.
+The variable also wins over a configuration file that names the `dash0_gcp` detector: the distribution drops that entry and logs a warning.
 
 ## Standard OpenTelemetry environment variables
 

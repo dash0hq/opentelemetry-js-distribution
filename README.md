@@ -97,6 +97,36 @@ If the SDK shutdown completes within the timeout, the Node.js runtime exits on i
 If it times out, the distribution calls `process.exit()`.
 Either way, the process exits with the exit code set in `process.exitCode`, if any.
 
+### <a id="DASH0_GCP_RESOURCE_DETECTION">DASH0_GCP_RESOURCE_DETECTION</a>
+
+On Google Cloud, the distribution adds resource attributes that describe where the application runs: `cloud.provider`,
+`cloud.platform`, `cloud.region`, `cloud.account.id` (the project ID) and `cloud.resource_id`, and more depending on the
+platform.
+This is on by default, with or without a configuration file.
+
+* On Compute Engine, recognized by the DMI file `/sys/class/dmi/id/product_name`, it sets `host.id` to the instance ID
+  and `host.name` to the instance name, along with `cloud.availability_zone`, `host.type`, `host.image.name` and the
+  `gcp.gce.*` attributes.
+* On Cloud Run services, jobs and functions, recognized by their environment variables, it sets `faas.name`,
+  `faas.instance`, `faas.version` for a service, and the `gcp.cloud_run.job.*` attributes for a job.
+  It sets no `host.*` attributes and no availability zone there.
+* It asks the metadata server for the project ID and the rest, at `GCE_METADATA_HOST` if set, with one request per
+  value, a timeout of one second for all of them, and no retries.
+  Exports wait for these calls to finish.
+* On Kubernetes including GKE, on Cloud Functions (1st gen), on App Engine and on Cloud Run worker pools, it adds
+  nothing. On GKE, the Dash0 operator sets these attributes.
+* Anywhere else, it adds nothing and makes no network call.
+
+Attributes set with `OTEL_RESOURCE_ATTRIBUTES`, or in a configuration file, take precedence.
+If `OTEL_NODE_RESOURCE_DETECTORS` (with `gcp` or `all`) or a configuration file (with `gcp`) names the upstream GCP
+resource detector, the distribution uses its own detector in its place and logs a line saying so.
+On Cloud Functions (1st gen), App Engine and Cloud Run worker pools, it keeps the upstream detector instead.
+
+Set `DASH0_GCP_RESOURCE_DETECTION=false` to turn this off.
+`OTEL_NODE_RESOURCE_DETECTORS` then turns on the upstream GCP detector as it names it.
+The variable also wins over a configuration file that names the `dash0_gcp` detector: the distribution drops that entry
+and logs a warning.
+
 ### <a id="DASH0_OTEL_COLLECTOR_BASE_URL">DASH0_OTEL_COLLECTOR_BASE_URL</a>
 
 The base URL of the OpenTelemetry collector that the distribution will send data to, for example
@@ -176,6 +206,9 @@ resource:
   [DASH0_AWS_RESOURCE_DETECTION](#DASH0_AWS_RESOURCE_DETECTION).
   It runs whether or not the file names it, unless `DASH0_AWS_RESOURCE_DETECTION=false` is set.
 * `dash0_distribution` adds the `telemetry.distro.name` and `telemetry.distro.version` resource attributes.
+* `dash0_gcp` adds the Google Cloud resource attributes described in
+  [DASH0_GCP_RESOURCE_DETECTION](#DASH0_GCP_RESOURCE_DETECTION).
+  It runs whether or not the file names it, unless `DASH0_GCP_RESOURCE_DETECTION=false` is set.
 * `dash0_kubernetes` adds the `k8s.pod.uid` resource attribute when running in Kubernetes.
 * `dash0_service_name` sets `service.name` if no other service name is configured, ignoring the `unknown_service`
   default.
@@ -229,7 +262,8 @@ These continue to work as described above:
 [DASH0_DEBUG](#DASH0_DEBUG), [DASH0_DISABLE](#DASH0_DISABLE),
 [DASH0_ENABLE_FS_INSTRUMENTATION](#DASH0_ENABLE_FS_INSTRUMENTATION),
 [DASH0_FLUSH_ON_SIGTERM_SIGINT](#DASH0_FLUSH_ON_SIGTERM_SIGINT),
-[DASH0_FLUSH_ON_EMPTY_EVENT_LOOP](#DASH0_FLUSH_ON_EMPTY_EVENT_LOOP), and
+[DASH0_FLUSH_ON_EMPTY_EVENT_LOOP](#DASH0_FLUSH_ON_EMPTY_EVENT_LOOP),
+[DASH0_GCP_RESOURCE_DETECTION](#DASH0_GCP_RESOURCE_DETECTION), and
 [enabling only specific instrumentations](#enabling-only-specific-instrumentations).
 
 ### <a id="OTEL_TRACES_SAMPLER">OTEL_TRACES_SAMPLER</a>
