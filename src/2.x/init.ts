@@ -26,6 +26,7 @@ import { installDeclarativePropagators } from './declarativePropagators';
 import { installDeclarativeResourceDetectors, serviceNameDetectorName } from './declarativeResourceDetectors';
 import { installDeclarativeSamplerDefault } from './declarativeSampler';
 import AwsDetector from './detectors/node/opentelemetry-resource-detector-aws';
+import Dash0GcpDetector from './detectors/node/opentelemetry-resource-detector-gcp';
 import PodUidDetector from './detectors/node/opentelemetry-resource-detector-kubernetes-pod';
 import ServiceNameFallbackDetector from './detectors/node/opentelemetry-resource-detector-service-name-fallback';
 import { createPropagator } from './propagator';
@@ -42,6 +43,7 @@ import {
   upstreamAwsDetectorName,
   withoutReplacedUpstreamAwsDetectors,
 } from '../util/aws/settings';
+import { gcpDetectionEnabled, replacesUpstreamGcpDetector, withoutUpstreamGcpDetector } from '../util/gcp/settings';
 import {
   hasOptedIn,
   hasOptedOut,
@@ -267,12 +269,19 @@ function resourceDetectors(): ResourceDetector[] {
         console.error(logPrefix, line),
       );
     }
+    if (replacesUpstreamGcpDetector()) {
+      detectors = withoutUpstreamGcpDetector(detectors, configuredDetectors, line => console.error(logPrefix, line));
+    }
   } else {
     detectors = [envDetector, processDetector, containerDetector, hostDetector];
   }
   if (awsEnabled) {
     // After the generic detectors, so that host.id is the instance ID.
     detectors.push(new AwsDetector({ explicitKeys: () => resourceAttributeKeysFromEnvironment(process.env) }));
+  }
+  if (gcpDetectionEnabled()) {
+    // After the generic detectors, so that host.id is the instance ID.
+    detectors.push(new Dash0GcpDetector({ explicitKeys: () => resourceAttributeKeysFromEnvironment(process.env) }));
   }
   detectors.push(new PodUidDetector());
   detectors.push(new ServiceNameFallbackDetector());
