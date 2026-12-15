@@ -1,0 +1,25 @@
+{
+  "behavior": "answers",
+  "token": "FIXTURE-IMDS-TOKEN",
+  "routes": {
+    "/latest/dynamic/instance-identity/document": {
+      "accountId": "123456789012",
+      "architecture": "x86_64",
+      "availabilityZone": "us-west-2a",
+      "billingProducts": null,
+      "devpayProductCodes": null,
+      "imageId": "ami-0123456789abcdef1",
+      "instanceId": "i-0123456789abcdef0",
+      "instanceType": "t3.micro",
+      "kernelId": null,
+      "marketplaceProductCodes": null,
+      "pendingTime": "2026-12-10T23:17:15Z",
+      "privateIp": "192.0.2.10",
+      "ramdiskId": null,
+      "region": "us-west-2",
+      "version": "2017-09-30"
+    },
+    "/latest/meta-data/services/partition": "aws",
+    "/latest/meta-data/hostname": "ip-192-0-2-10.us-west-2.compute.internal"
+  }
+}

@@ -21,8 +21,14 @@ import { NodeSDK, NodeSDKConfiguration } from '@opentelemetry/sdk-node-1.x';
 import { AlwaysOnSampler, BatchSpanProcessor, Sampler, SpanProcessor } from '@opentelemetry/sdk-trace-base-1.x';
 import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node-1.x';
 
+import AwsDetector from './detectors/node/opentelemetry-resource-detector-aws';
 import PodUidDetector from './detectors/node/opentelemetry-resource-detector-kubernetes-pod';
 import ServiceNameFallbackDetector from './detectors/node/opentelemetry-resource-detector-service-name-fallback';
+import {
+  awsDetectionEnabled,
+  resourceAttributeKeysFromEnvironment,
+  withoutReplacedUpstreamAwsDetectors,
+} from '../util/aws/settings';
 import {
   hasOptedIn,
   hasOptedOut,
@@ -176,13 +182,24 @@ function resource() {
 }
 
 function resourceDetectors(): (Detector | DetectorSync)[] {
-  // Copy the behavior of the NodeSDK constructor with regard to resource detectors, but add the pod uid detector.
+  // Copy the behavior of the NodeSDK constructor with regard to resource detectors, but add the Dash0 detectors.
   // https://github.com/open-telemetry/opentelemetry-js/blob/73fddf9b5e7a93bd4cf21c2dbf444cee31d26c88/experimental/packages/opentelemetry-sdk-node/src/sdk.ts#L126-L132
+  const awsEnabled = awsDetectionEnabled();
   let detectors: (Detector | DetectorSync)[];
-  if (process.env.OTEL_NODE_RESOURCE_DETECTORS != null) {
+  const configuredDetectors = process.env.OTEL_NODE_RESOURCE_DETECTORS;
+  if (configuredDetectors != null) {
     detectors = getResourceDetectors();
+    if (awsEnabled) {
+      detectors = withoutReplacedUpstreamAwsDetectors(detectors, configuredDetectors, line =>
+        console.error(logPrefix, line),
+      );
+    }
   } else {
     detectors = [envDetector, processDetector, containerDetector, hostDetector];
+  }
+  if (awsEnabled) {
+    // After the generic detectors, so that host.id is the instance ID.
+    detectors.push(new AwsDetector({ explicitKeys: () => resourceAttributeKeysFromEnvironment(process.env) }));
   }
   detectors.push(new PodUidDetector());
   detectors.push(new ServiceNameFallbackDetector());

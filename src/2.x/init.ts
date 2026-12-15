@@ -25,6 +25,7 @@ import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node';
 import { installDeclarativePropagators } from './declarativePropagators';
 import { installDeclarativeResourceDetectors, serviceNameDetectorName } from './declarativeResourceDetectors';
 import { installDeclarativeSamplerDefault } from './declarativeSampler';
+import AwsDetector from './detectors/node/opentelemetry-resource-detector-aws';
 import PodUidDetector from './detectors/node/opentelemetry-resource-detector-kubernetes-pod';
 import ServiceNameFallbackDetector from './detectors/node/opentelemetry-resource-detector-service-name-fallback';
 import { createPropagator } from './propagator';
@@ -35,10 +36,18 @@ import {
   withConfigFileInEnv,
 } from '../util/configFile';
 import {
+  awsDetectionEnabled,
+  isReplacedUpstreamAwsDetector,
+  resourceAttributeKeysFromEnvironment,
+  upstreamAwsDetectorName,
+  withoutReplacedUpstreamAwsDetectors,
+} from '../util/aws/settings';
+import {
   hasOptedIn,
   hasOptedOut,
   parseNumericEnvironmentVariableWithDefault,
   tracesSamplerIsSet,
+  withEnvironmentVariable,
 } from '../util/environment';
 import { kafkaJsInstrumentation } from '../util/kafkajs';
 
@@ -115,18 +124,30 @@ function startSdkFromConfigFile(configFile: ConfigFile) {
   // exporters and the resource from it, and only accepts the instrumentations from us. Environment variables other
   // than those the file references via ${...} substitution are ignored, as the specification requires. This also means
   // that DASH0_DEBUG_PRINT_SPANS does not apply, and that the Dash0 resource detectors and the telemetry.distro.*
-  // attributes only apply if the file names them as detectors (see declarativeResourceDetectors.ts).
+  // attributes only apply if the file names them as detectors (see declarativeResourceDetectors.ts). dash0_aws is the
+  // exception: it runs unless DASH0_AWS_RESOURCE_DETECTION=false, whether the file names it or not.
   defaultOtlpEndpointFromCollectorBaseUrl();
   printDebugStdout(`Starting OpenTelemetry SDK from configuration file ${configFile.path}.`);
-  const installError = installDeclarativeResourceDetectors({
-    dash0_distribution: { detect: () => ({ attributes: distroResource().attributes }) },
-    dash0_kubernetes: new PodUidDetector(),
-    [serviceNameDetectorName]: new ServiceNameFallbackDetector({ declarative: true }),
-  });
+  const installError = installDeclarativeResourceDetectors(
+    {
+      dash0_distribution: { detect: () => ({ attributes: distroResource().attributes }) },
+      dash0_kubernetes: new PodUidDetector(),
+      [serviceNameDetectorName]: new ServiceNameFallbackDetector({ declarative: true }),
+    },
+    {
+      detector: new AwsDetector(),
+      enabled: awsDetectionEnabled(),
+      upstreamKept: () =>
+        withEnvironmentVariable('OTEL_NODE_RESOURCE_DETECTORS', upstreamAwsDetectorName, getResourceDetectors).filter(
+          detector => !isReplacedUpstreamAwsDetector(detector),
+        ),
+      log: line => console.error(logPrefix, line),
+    },
+  );
   if (installError) {
     console.error(
       logPrefix,
-      `Cannot register the Dash0 resource detectors for configuration files (${installError}). A configuration file that names dash0_distribution, dash0_kubernetes or dash0_service_name as a resource detector will fail to load.`,
+      `Cannot register the Dash0 resource detectors for configuration files (${installError}). AWS resource detection is off, and a configuration file that names dash0_aws, dash0_distribution, dash0_kubernetes or dash0_service_name as a resource detector will fail to load.`,
     );
   }
   const propagatorInstallError = installDeclarativePropagators({ xray: () => new AWSXRayPropagator() });
@@ -234,13 +255,24 @@ function distroResource() {
 
 function resourceDetectors(): ResourceDetector[] {
   // Copy the behavior of the NodeSDK constructor with regard to resource detectors and OTEL_NODE_RESOURCE_DETECTORS,
-  // but add the pod uid detector.
+  // but add the Dash0 detectors.
   // https://github.com/open-telemetry/opentelemetry-js/blob/6f753cca7e48466d8dad1ddf372f0e6caa60c256/experimental/packages/opentelemetry-sdk-node/src/sdk.ts#L247-L257
+  const awsEnabled = awsDetectionEnabled();
   let detectors: ResourceDetector[];
-  if (getStringFromEnv('OTEL_NODE_RESOURCE_DETECTORS')) {
+  const configuredDetectors = getStringFromEnv('OTEL_NODE_RESOURCE_DETECTORS');
+  if (configuredDetectors) {
     detectors = getResourceDetectors();
+    if (awsEnabled) {
+      detectors = withoutReplacedUpstreamAwsDetectors(detectors, configuredDetectors, line =>
+        console.error(logPrefix, line),
+      );
+    }
   } else {
     detectors = [envDetector, processDetector, containerDetector, hostDetector];
+  }
+  if (awsEnabled) {
+    // After the generic detectors, so that host.id is the instance ID.
+    detectors.push(new AwsDetector({ explicitKeys: () => resourceAttributeKeysFromEnvironment(process.env) }));
   }
   detectors.push(new PodUidDetector());
   detectors.push(new ServiceNameFallbackDetector());

@@ -73,6 +73,10 @@ resource:
 See [Resource detection](resource-detection.md) for what each detector adds.
 Attributes set in the file take precedence over those from these detectors.
 
+The `dash0_aws` detector runs whether or not the file names it, unless `DASH0_AWS_RESOURCE_DETECTION=false` is set.
+With `DASH0_AWS_RESOURCE_DETECTION=false`, the distribution drops a `dash0_aws` entry from the file and logs a warning.
+A file that names the upstream `aws` detector gets `dash0_aws` in place of its EC2, ECS and EKS detectors, keeps its Lambda and Elastic Beanstalk detectors, and the distribution logs a line saying so.
+
 ## Propagators
 
 In addition to the propagators the OpenTelemetry SDK supports, the file can name `xray`, in `composite` or in `composite_list`.
@@ -114,6 +118,7 @@ Because the file defines the whole SDK, the following do not apply when a config
 
 These continue to work as described in [Configuration](configuration.md):
 
+* `DASH0_AWS_RESOURCE_DETECTION`
 * `DASH0_BOOTSTRAP_SPAN`
 * `DASH0_DEBUG`
 * `DASH0_DISABLE`

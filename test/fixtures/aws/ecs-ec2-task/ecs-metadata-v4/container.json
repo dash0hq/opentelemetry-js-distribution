@@ -1,0 +1,39 @@
+{
+  "DockerId": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde2",
+  "Name": "probe",
+  "DockerName": "ecs-resdet-probe-ec2-1-probe-0123456789abcdef0123",
+  "Image": "public.ecr.aws/amazonlinux/amazonlinux:2023",
+  "ImageID": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde3",
+  "Labels": {
+    "com.amazonaws.ecs.cluster": "resdet-probe",
+    "com.amazonaws.ecs.container-name": "probe",
+    "com.amazonaws.ecs.task-arn": "arn:aws:ecs:us-west-2:123456789012:task/resdet-probe/0123456789abcdef0123456789abcde3",
+    "com.amazonaws.ecs.task-definition-family": "resdet-probe-ec2",
+    "com.amazonaws.ecs.task-definition-version": "1"
+  },
+  "DesiredStatus": "RUNNING",
+  "KnownStatus": "RUNNING",
+  "Limits": {
+    "CPU": 2,
+    "Memory": 256
+  },
+  "CreatedAt": "2026-12-10T23:18:47.237180683Z",
+  "StartedAt": "2026-12-10T23:18:47.938856989Z",
+  "Type": "NORMAL",
+  "LogDriver": "awslogs",
+  "LogOptions": {
+    "awslogs-group": "/resdet-probe",
+    "awslogs-region": "us-west-2",
+    "awslogs-stream": "ec2/probe/0123456789abcdef0123456789abcde3",
+    "mode": "non-blocking"
+  },
+  "ContainerARN": "arn:aws:ecs:us-west-2:123456789012:container/resdet-probe/0123456789abcdef0123456789abcde3/00000000-0000-4000-8000-000000000004",
+  "Networks": [
+    {
+      "NetworkMode": "bridge",
+      "IPv4Addresses": [
+        "192.0.2.90"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "cloud.provider": "aws",
+  "cloud.platform": "aws_ecs"
+}
