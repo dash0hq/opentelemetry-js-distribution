@@ -14,8 +14,7 @@
 // No network call happens before the platform is known. All inputs are injected, so tests run against a fake
 // filesystem root and a fake metadata client.
 
-import fs from 'node:fs';
-import path from 'node:path';
+import { isKubernetes, readFile, safely, trimmed } from '../cloudDetection';
 
 export type AwsAttributes = Record<string, string | string[]>;
 
@@ -126,7 +125,6 @@ export const AWS_ATTRIBUTE_KEYS: readonly string[] = [
   ATTR_AWS_LOG_STREAM_ARNS,
 ];
 
-const kubernetesHostsHeader = '# Kubernetes-managed hosts file';
 const dmiDirectory = '/sys/class/dmi/id';
 const hypervisorUuidFile = '/sys/hypervisor/uuid';
 const instanceDataFile = '/run/cloud-init/instance-data.json';
@@ -136,7 +134,7 @@ const xenVendor = 'Xen';
 
 /** Detects the AWS platform the process runs on and the attributes that describe it. */
 export function detectAws(inputs: AwsDetectionInputs): AwsDetection {
-  if (isKubernetes(inputs) || trimmed(inputs.env.AWS_LAMBDA_FUNCTION_NAME)) {
+  if (isKubernetes(inputs.root, inputs.env) || trimmed(inputs.env.AWS_LAMBDA_FUNCTION_NAME)) {
     return { attributes: {} };
   }
   const ecsUri = trimmed(inputs.env.ECS_CONTAINER_METADATA_URI_V4);
@@ -148,14 +146,6 @@ export function detectAws(inputs: AwsDetectionInputs): AwsDetection {
     return detectEc2(inputs, dmi);
   }
   return { attributes: {} };
-}
-
-function isKubernetes({ root, env }: AwsDetectionInputs): boolean {
-  if (trimmed(env.KUBERNETES_SERVICE_HOST)) {
-    return true;
-  }
-  const hosts = readFile(root, '/etc/hosts');
-  return hosts !== undefined && hosts.startsWith(kubernetesHostsHeader);
 }
 
 interface Dmi {
@@ -442,23 +432,6 @@ function ecsLogAttributes(options: any, taskArn: Arn | undefined): AwsAttributes
   return attributes;
 }
 
-function readFile(root: string, absolutePath: string): string | undefined {
-  try {
-    return fs.readFileSync(path.join(root, absolutePath), 'utf8');
-  } catch {
-    return undefined;
-  }
-}
-
-/** Runs the given function and resolves to the fallback if it throws or rejects. */
-async function safely(run: () => Promise<AwsAttributes>, fallback: AwsAttributes): Promise<AwsAttributes> {
-  try {
-    return await run();
-  } catch {
-    return fallback;
-  }
-}
-
 function setIfDefined(attributes: AwsAttributes, key: string, value: string | undefined) {
   if (value) {
     attributes[key] = value;
@@ -479,9 +452,4 @@ function str(value: unknown): string | undefined {
     return String(value);
   }
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
-}
-
-function trimmed(value: string | undefined): string | undefined {
-  const result = value?.trim();
-  return result ? result : undefined;
 }

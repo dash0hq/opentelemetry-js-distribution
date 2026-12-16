@@ -7,10 +7,13 @@ import { Resource, ResourceDetector } from '@opentelemetry/resources';
 import { expect } from 'chai';
 
 import {
+  CloudDetectorTier,
   CreateResourceFromConfig,
   installDeclarativeResourceDetectors,
   wrapCreateResourceFromConfig,
 } from './declarativeResourceDetectors';
+import { awsDisabledButNamedMessage, upstreamAwsReplacedMessage } from '../util/aws/settings';
+import { gcpDisabledButNamedMessage, upstreamGcpReplacedMessage } from '../util/gcp/settings';
 
 // The module installDeclarativeResourceDetectors patches, located the same way. The specifier has no extension on
 // purpose: it only resolves create-from-config.js, so a .cjs-only sdk-node build fails this test at load time. That
@@ -33,6 +36,65 @@ function resourceConfig(detectorNames: string[], attributes: { name: string; val
   return {
     attributes,
     'detection/development': { detectors: detectorNames.map(name => ({ [name]: {} })) },
+  };
+}
+
+const awsDetector: ResourceDetector = {
+  detect: () => ({
+    attributes: {
+      'cloud.provider': 'aws',
+      'cloud.platform': 'aws_ec2',
+      'cloud.region': Promise.resolve('us-west-2'),
+      'host.id': 'i-0123456789abcdef0',
+    },
+  }),
+};
+
+const beanstalkDetector: ResourceDetector = {
+  detect: () => ({
+    attributes: { 'cloud.platform': 'aws_elastic_beanstalk', 'service.namespace': 'my-environment' },
+  }),
+};
+
+function awsTier(enabled: boolean, log: (line: string) => void): CloudDetectorTier {
+  return {
+    name: 'dash0_aws',
+    upstreamName: 'aws',
+    detector: awsDetector,
+    enabled,
+    upstreamKept: () => [beanstalkDetector],
+    upstreamReplacedMessage: () => upstreamAwsReplacedMessage('The configuration file', 'aws'),
+    disabledButNamedMessage: awsDisabledButNamedMessage,
+    log,
+  };
+}
+
+const gcpDetector: ResourceDetector = {
+  detect: () => ({
+    attributes: {
+      'cloud.provider': 'gcp',
+      'cloud.platform': 'gcp_compute_engine',
+      'cloud.region': Promise.resolve('us-central1'),
+      'host.id': '1234567890123456789',
+    },
+  }),
+};
+
+const upstreamAppEngineDetector: ResourceDetector = {
+  detect: () => ({ attributes: { 'cloud.platform': 'gcp_app_engine', 'faas.name': 'default' } }),
+};
+
+function gcpTier(enabled: boolean, outOfScope: boolean, log: (line: string) => void): CloudDetectorTier {
+  return {
+    name: 'dash0_gcp',
+    upstreamName: 'gcp',
+    detector: outOfScope ? { detect: () => ({ attributes: {} }) } : gcpDetector,
+    enabled,
+    upstreamKept: () => (outOfScope ? [upstreamAppEngineDetector] : []),
+    upstreamReplacedMessage: () =>
+      outOfScope ? undefined : upstreamGcpReplacedMessage('The configuration file', 'gcp'),
+    disabledButNamedMessage: gcpDisabledButNamedMessage,
+    log,
   };
 }
 
@@ -118,30 +180,10 @@ describe('declarative resource detectors', () => {
   });
 
   describe('dash0_aws', () => {
-    const awsDetector: ResourceDetector = {
-      detect: () => ({
-        attributes: {
-          'cloud.provider': 'aws',
-          'cloud.platform': 'aws_ec2',
-          'cloud.region': Promise.resolve('us-west-2'),
-          'host.id': 'i-0123456789abcdef0',
-        },
-      }),
-    };
-    const beanstalkDetector: ResourceDetector = {
-      detect: () => ({
-        attributes: { 'cloud.platform': 'aws_elastic_beanstalk', 'service.namespace': 'my-environment' },
-      }),
-    };
     let logged: string[];
 
     function wrappedWithAws(enabled: boolean) {
-      return wrapCreateResourceFromConfig(original, detectors, {
-        detector: awsDetector,
-        enabled,
-        upstreamKept: () => [beanstalkDetector],
-        log: line => logged.push(line),
-      });
+      return wrapCreateResourceFromConfig(original, detectors, [awsTier(enabled, line => logged.push(line))]);
     }
 
     async function settled(resource: Resource) {
@@ -230,6 +272,95 @@ describe('declarative resource detectors', () => {
     it('ranks the other Dash0 detectors below it', async () => {
       const attributes = await settled(wrappedWithAws(true)(resourceConfig(['dash0_kubernetes'])));
       expect(attributes).to.include({ 'k8s.pod.uid': 'pod-uid', 'cloud.provider': 'aws' });
+    });
+  });
+
+  describe('dash0_gcp', () => {
+    let logged: string[];
+
+    function wrappedWithGcp(enabled: boolean, outOfScope = false) {
+      return wrapCreateResourceFromConfig(original, detectors, [
+        gcpTier(enabled, outOfScope, line => logged.push(line)),
+      ]);
+    }
+
+    async function settled(resource: Resource) {
+      await resource.waitForAsyncAttributes?.();
+      return resource.attributes;
+    }
+
+    beforeEach(() => {
+      logged = [];
+    });
+
+    it('runs without being named, above upstream detectors', async () => {
+      const attributes = await settled(wrappedWithGcp(true)(resourceConfig(['host', 'process'])));
+      expect(attributes).to.include({ 'cloud.provider': 'gcp', 'cloud.region': 'us-central1' });
+      expect(attributes).to.have.property('host.id', '1234567890123456789');
+      expect(attributes).to.have.property('process.pid', process.pid);
+    });
+
+    it('lets the file attributes take precedence', async () => {
+      const config = {
+        ...resourceConfig(['host'], [{ name: 'host.id', value: 'from-file' }]),
+        attributes_list: 'cloud.region=from-list',
+      };
+      const attributes = await settled(wrappedWithGcp(true)(config));
+      expect(attributes).to.include({ 'host.id': 'from-file', 'cloud.region': 'from-list', 'cloud.provider': 'gcp' });
+    });
+
+    it('does not run when disabled', async () => {
+      const attributes = await settled(wrappedWithGcp(false)(resourceConfig(['process'])));
+      expect(attributes).to.not.have.property('cloud.provider');
+    });
+
+    it('runs once when named in the file', async () => {
+      const resource = wrappedWithGcp(true)(resourceConfig(['process', 'dash0_gcp']));
+      await settled(resource);
+      expect(resource.getRawAttributes().filter(([key]) => key === 'cloud.provider')).to.have.length(1);
+    });
+
+    it('drops a dash0_gcp entry when disabled, and warns', async () => {
+      const attributes = await settled(wrappedWithGcp(false)(resourceConfig(['process', 'dash0_gcp'])));
+      expect(attributes).to.not.have.property('cloud.provider');
+      expect(attributes).to.have.property('process.pid', process.pid);
+      expect(logged).to.deep.equal([gcpDisabledButNamedMessage()]);
+    });
+
+    it('takes the place of the upstream gcp detector, and reports each entry', async () => {
+      const attributes = await settled(wrappedWithGcp(true)(resourceConfig(['gcp', 'process', 'gcp'])));
+      expect(attributes).to.include({ 'cloud.provider': 'gcp', 'cloud.platform': 'gcp_compute_engine' });
+      expect(logged).to.have.length(2);
+      expect(logged[0]).to.contain('upstream gcp resource detector');
+    });
+
+    it('runs the upstream gcp detector on the platforms it leaves to upstream, without a log line', async () => {
+      const attributes = await settled(wrappedWithGcp(true, true)(resourceConfig(['gcp'])));
+      expect(attributes).to.include({ 'cloud.platform': 'gcp_app_engine', 'faas.name': 'default' });
+      expect(logged).to.be.empty;
+    });
+
+    it('does not run the upstream gcp detector without a gcp entry', async () => {
+      const attributes = await settled(wrappedWithGcp(true, true)(resourceConfig(['process'])));
+      expect(attributes).to.not.have.property('cloud.platform');
+    });
+
+    it('leaves the upstream gcp detector to upstream when disabled', () => {
+      expect(() => wrappedWithGcp(false)(resourceConfig(['gcp']))).to.throw(/gcp/);
+      expect(logged).to.be.empty;
+    });
+
+    it('runs alongside dash0_aws, each once', async () => {
+      const wrapped = wrapCreateResourceFromConfig(original, detectors, [
+        awsTier(true, line => logged.push(line)),
+        gcpTier(true, false, line => logged.push(line)),
+      ]);
+      const resource = wrapped(resourceConfig(['aws', 'gcp', 'dash0_aws', 'dash0_gcp', 'process']));
+      const attributes = await settled(resource);
+      expect(attributes).to.have.property('process.pid', process.pid);
+      expect(attributes).to.have.property('service.namespace', 'my-environment');
+      expect(resource.getRawAttributes().filter(([key]) => key === 'cloud.provider')).to.have.length(2);
+      expect(logged).to.have.length(2);
     });
   });
 

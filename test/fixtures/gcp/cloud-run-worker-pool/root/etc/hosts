@@ -1,0 +1,3 @@
+127.0.0.1 localhost
+169.254.169.254 metadata.google.internal metadata
+169.254.169.253 appengine.googleapis.internal appengine

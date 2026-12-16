@@ -1,0 +1,32 @@
+# Like otel-config.yaml, but naming dash0_gcp, for the test that DASH0_GCP_RESOURCE_DETECTION=false drops it.
+file_format: '1.0'
+resource:
+  attributes:
+    - name: service.name
+      value: declarative-config-test
+  detection/development:
+    detectors:
+      - host: {}
+      - dash0_gcp: {}
+tracer_provider:
+  processors:
+    - batch:
+        schedule_delay: 20
+        exporter:
+          otlp_http:
+            endpoint: ${TEST_COLLECTOR_BASE_URL}/v1/traces
+meter_provider:
+  readers:
+    - periodic:
+        interval: 100
+        timeout: 90
+        exporter:
+          otlp_http:
+            endpoint: ${TEST_COLLECTOR_BASE_URL}/v1/metrics
+logger_provider:
+  processors:
+    - batch:
+        schedule_delay: 20
+        exporter:
+          otlp_http:
+            endpoint: ${TEST_COLLECTOR_BASE_URL}/v1/logs

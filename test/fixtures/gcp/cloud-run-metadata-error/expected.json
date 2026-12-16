@@ -1,0 +1,8 @@
+{
+  "cloud.provider": "gcp",
+  "cloud.platform": "gcp_cloud_run",
+  "cloud.account.id": "example-project",
+  "faas.name": "example-service-gen2",
+  "faas.version": "example-service-gen2-00002-h5v",
+  "faas.instance": "000123456789abcdef0123456789abc2"
+}
