@@ -42,6 +42,8 @@ function usesSdk1x() {
 // The 1.x line still emits the old HTTP semantic conventions; the 2.x line only emits the stable ones.
 const httpServerDurationMetric = usesSdk1x() ? 'http.server.duration' : 'http.server.request.duration';
 const httpMethodAttribute = usesSdk1x() ? 'http.method' : 'http.request.method';
+const httpUserAgentAttribute = usesSdk1x() ? 'http.user_agent' : 'user_agent.original';
+const testUserAgent = 'dash0-nodejs-integration-test/1.0';
 
 describe('attach', () => {
   before(async function () {
@@ -86,6 +88,7 @@ describe('attach', () => {
           [
             span => expect(span.kind).to.equal(SpanKind.SERVER, 'span kind should be server'),
             span => expectSpanAttribute(span, 'http.route', '/ohai'),
+            span => expectSpanAttribute(span, httpUserAgentAttribute, testUserAgent),
           ],
         );
       });
@@ -1144,7 +1147,9 @@ describe('attach', () => {
   }
 
   async function sendHttpRequestAndVerifyResponse(headers?: Record<string, string>) {
-    const response = await fetch(`http://localhost:${appPort}/ohai`, { headers });
+    const response = await fetch(`http://localhost:${appPort}/ohai`, {
+      headers: { 'user-agent': testUserAgent, ...headers },
+    });
     expect(response.status).to.equal(200);
     const responsePayload = await response.json();
     expect(responsePayload).to.deep.equal({ message: 'We make Observability easy for every developer.' });
