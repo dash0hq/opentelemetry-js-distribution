@@ -18,6 +18,50 @@ updates:
       - dependency-name: "mocha"
         versions:
           - ">=12.0.0"
+      # The 2.x line stops at these versions: the next releases need @opentelemetry/core 3.x and
+      # @opentelemetry/api 1.10, which belong to the 3.x line. Remove these entries when the 3.x line is added.
+      - dependency-name: "@opentelemetry/api"
+        versions:
+          - ">=1.10.0"
+      - dependency-name: "@opentelemetry/core"
+        versions:
+          - ">=3.0.0"
+      - dependency-name: "@opentelemetry/resources"
+        versions:
+          - ">=3.0.0"
+      - dependency-name: "@opentelemetry/sdk-metrics"
+        versions:
+          - ">=3.0.0"
+      - dependency-name: "@opentelemetry/sdk-trace-base"
+        versions:
+          - ">=3.0.0"
+      - dependency-name: "@opentelemetry/sdk-trace-node"
+        versions:
+          - ">=3.0.0"
+      - dependency-name: "@opentelemetry/sdk-logs"
+        versions:
+          - ">=0.300.0"
+      - dependency-name: "@opentelemetry/sdk-node"
+        versions:
+          - ">=0.300.0"
+      - dependency-name: "@opentelemetry/exporter-*-otlp-proto"
+        versions:
+          - ">=0.300.0"
+      - dependency-name: "@opentelemetry/auto-instrumentations-node"
+        versions:
+          - ">=0.82.0"
+      - dependency-name: "@opentelemetry/instrumentation-kafkajs"
+        versions:
+          - ">=0.33.0"
+      - dependency-name: "@opentelemetry/resource-detector-container"
+        versions:
+          - ">=0.9.0"
+      - dependency-name: "@opentelemetry/auto-configuration-propagators"
+        versions:
+          - ">=0.6.0"
+      - dependency-name: "@opentelemetry/propagator-aws-xray"
+        versions:
+          - ">=3.0.0"
     groups:
       # The OpenTelemetry packages of the 2.x line are updated together in one pull request, so that they move as a
       # matched set, and the tests run against the combination that gets released. This matters in particular for
