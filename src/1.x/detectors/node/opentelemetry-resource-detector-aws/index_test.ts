@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { DetectorSync, detectResourcesSync, Resource } from '@opentelemetry/resources-1.x';
+import { DetectorSync, detectResourcesSync, Resource } from '@opentelemetry/resources';
 import { expect } from 'chai';
 
 import AwsDetector from './index';

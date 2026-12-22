@@ -2,24 +2,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { SpanKind, trace } from '@opentelemetry/api';
-import { getNodeAutoInstrumentations, getResourceDetectors } from '@opentelemetry/auto-instrumentations-node-1.x';
-import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-proto-1.x';
-import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-proto-1.x';
-import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto-1.x';
-import { containerDetector } from '@opentelemetry/resource-detector-container-1.x';
-import {
-  Detector,
-  DetectorSync,
-  envDetector,
-  hostDetector,
-  processDetector,
-  Resource,
-} from '@opentelemetry/resources-1.x';
-import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs-1.x';
-import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics-1.x';
-import { NodeSDK, NodeSDKConfiguration } from '@opentelemetry/sdk-node-1.x';
-import { AlwaysOnSampler, BatchSpanProcessor, Sampler, SpanProcessor } from '@opentelemetry/sdk-trace-base-1.x';
-import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node-1.x';
+import { getNodeAutoInstrumentations, getResourceDetectors } from '@opentelemetry/auto-instrumentations-node';
+import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-proto';
+import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-proto';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
+import { containerDetector } from '@opentelemetry/resource-detector-container';
+import { Detector, DetectorSync, envDetector, hostDetector, processDetector, Resource } from '@opentelemetry/resources';
+import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
+import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
+import { NodeSDK, NodeSDKConfiguration } from '@opentelemetry/sdk-node';
+import { AlwaysOnSampler, BatchSpanProcessor, Sampler, SpanProcessor } from '@opentelemetry/sdk-trace-base';
+import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node';
 
 import AwsDetector from './detectors/node/opentelemetry-resource-detector-aws';
 import Dash0GcpDetector from './detectors/node/opentelemetry-resource-detector-gcp';
@@ -75,16 +68,8 @@ let sdkShutdownHasBeenCalled = false;
 const baseUrl = process.env.DASH0_OTEL_COLLECTOR_BASE_URL;
 
 const configuration: Partial<NodeSDKConfiguration> = {
-  // Ignore TS2322 triggered by different import paths due to custom package aliases being used in package.json
-  // ("@opentelemetry/sdk-trace-base-1.x": "npm:@opentelemetry/sdk-trace-base@1.30.1" etc.)
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore
   spanProcessors: spanProcessors(),
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore
   metricReader: metricsReader(),
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore
   logRecordProcessor: logRecordProcessor(),
   instrumentations: [
     //

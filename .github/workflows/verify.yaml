@@ -148,6 +148,7 @@ jobs:
       - name: Verify the integrity of provenance attestations and registry signatures for installed dependencies
         run: |
           npm audit signatures
+          npm audit signatures --prefix src/1.x
           npm audit signatures --prefix src/2.x
       - name: Release
         env:
