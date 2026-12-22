@@ -25,7 +25,7 @@ Unless `DASH0_AWS_RESOURCE_DETECTION=false` is set, the upstream EC2, ECS and EK
 The upstream Lambda and Elastic Beanstalk detectors stay.
 On Elastic Beanstalk, the AWS detector runs after the Beanstalk detector, so `cloud.platform` is `aws_ec2`, and the Beanstalk `service.*` attributes stay.
 Unless `DASH0_GCP_RESOURCE_DETECTION=false` is set, the upstream GCP detector is left out of `gcp` and `all`, and the distribution logs a line saying so.
-On Cloud Functions (1st gen), App Engine and Cloud Run worker pools, the upstream GCP detector stays.
+On Cloud Functions (1st gen), App Engine and Cloud Run worker pools and instances, the upstream GCP detector stays.
 
 ## AWS
 
@@ -73,7 +73,7 @@ The Google Cloud detector decides where it runs from local files and environment
 
 1. **Kubernetes**: `/etc/hosts` starts with the kubelet's `# Kubernetes-managed hosts file` header, or `KUBERNETES_SERVICE_HOST` is set.
    The detector adds nothing, because the Dash0 operator sets the Google Cloud attributes on GKE.
-2. **Cloud Functions (1st gen), App Engine, Cloud Run worker pools**: `FUNCTION_TARGET` is set and `K_CONFIGURATION` is not, or `GAE_SERVICE` is set, or `CLOUD_RUN_WORKER_POOL` is set.
+2. **Cloud Functions (1st gen), App Engine, Cloud Run worker pools and instances**: `FUNCTION_TARGET` is set and `K_CONFIGURATION` is not, or `GAE_SERVICE` is set, or `CLOUD_RUN_WORKER_POOL` or `CLOUD_RUN_INSTANCE` is set.
    The detector adds nothing.
 3. **Cloud Run job**: `CLOUD_RUN_JOB` is set.
 4. **Cloud Run service**: `K_SERVICE` and `K_CONFIGURATION` are set. This includes Cloud Run functions.
@@ -157,7 +157,7 @@ Setting `DASH0_AUTOMATIC_SERVICE_NAME=false` turns off the `package.json` fallba
 
 Other detectors, such as `container`, are not available in a configuration file.
 A file that names the upstream `aws` detector gets `dash0_aws` in place of its EC2, ECS and EKS detectors, and keeps its Lambda and Elastic Beanstalk detectors.
-A file that names the upstream `gcp` detector gets `dash0_gcp` in its place, except on Cloud Functions (1st gen), App Engine and Cloud Run worker pools, where it runs the upstream GCP detector.
+A file that names the upstream `gcp` detector gets `dash0_gcp` in its place, except on Cloud Functions (1st gen), App Engine and Cloud Run worker pools and instances, where it runs the upstream GCP detector.
 
 ```yaml
 resource:

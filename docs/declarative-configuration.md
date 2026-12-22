@@ -80,7 +80,7 @@ A file that names the upstream `aws` detector gets `dash0_aws` in place of its E
 The `dash0_gcp` detector runs whether or not the file names it, unless `DASH0_GCP_RESOURCE_DETECTION=false` is set.
 With `DASH0_GCP_RESOURCE_DETECTION=false`, the distribution drops a `dash0_gcp` entry from the file and logs a warning.
 A file that names the upstream `gcp` detector gets `dash0_gcp` in its place, and the distribution logs a line saying so.
-On Cloud Functions (1st gen), App Engine and Cloud Run worker pools, the file's `gcp` entry runs the upstream GCP detector instead.
+On Cloud Functions (1st gen), App Engine and Cloud Run worker pools and instances, the file's `gcp` entry runs the upstream GCP detector instead.
 With `DASH0_GCP_RESOURCE_DETECTION=false`, a `gcp` entry makes the file fail to load, as it does without the distribution.
 
 ## Propagators

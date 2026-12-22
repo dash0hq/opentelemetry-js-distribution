@@ -68,6 +68,7 @@ describe('GCP detection settings', () => {
       ['Cloud Functions (1st gen)', { FUNCTION_TARGET: 'handler' }],
       ['App Engine', { GAE_SERVICE: 'default' }],
       ['a Cloud Run worker pool', { CLOUD_RUN_WORKER_POOL: 'my-pool' }],
+      ['a Cloud Run instance', { CLOUD_RUN_INSTANCE: 'my-instance' }],
     ] as const) {
       it(`keeps it on ${platform}`, () => {
         delete process.env.DASH0_GCP_RESOURCE_DETECTION;

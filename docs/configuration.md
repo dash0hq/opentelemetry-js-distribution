@@ -122,12 +122,12 @@ See [Resource detection](resource-detection.md#google-cloud) for the attributes 
   It sets no `host.*` attributes and no availability zone there.
 * It asks the metadata server for the project ID and the rest, at `GCE_METADATA_HOST` if set, with one request per value, a timeout of one second for all of them, and no retries.
   Exports wait for these calls to finish.
-* On Kubernetes including GKE, on Cloud Functions (1st gen), on App Engine and on Cloud Run worker pools, it adds nothing. On GKE, the Dash0 operator sets these attributes.
+* On Kubernetes including GKE, on Cloud Functions (1st gen), on App Engine and on Cloud Run worker pools and instances, it adds nothing. On GKE, the Dash0 operator sets these attributes.
 * Anywhere else, it adds nothing and makes no network call.
 
 Attributes set with `OTEL_RESOURCE_ATTRIBUTES`, or in a configuration file, take precedence.
 If `OTEL_NODE_RESOURCE_DETECTORS` (with `gcp` or `all`) or a configuration file (with `gcp`) names the upstream GCP resource detector, the distribution uses its own detector in its place and logs a line saying so.
-On Cloud Functions (1st gen), App Engine and Cloud Run worker pools, it keeps the upstream detector instead.
+On Cloud Functions (1st gen), App Engine and Cloud Run worker pools and instances, it keeps the upstream detector instead.
 
 Set `DASH0_GCP_RESOURCE_DETECTION=false` to turn this off.
 `OTEL_NODE_RESOURCE_DETECTORS` then turns on the upstream GCP detector as it names it.

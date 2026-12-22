@@ -15,7 +15,7 @@ export function gcpDetectionEnabled(): boolean {
 
 /**
  * Returns whether dash0_gcp takes the place of the upstream GCP detector: while it is on, except on the GCP platforms
- * it leaves to upstream (Cloud Functions 1st gen, App Engine, Cloud Run worker pools).
+ * it leaves to upstream (Cloud Functions 1st gen, App Engine, Cloud Run worker pools and instances).
  */
 export function replacesUpstreamGcpDetector(
   root = '/',

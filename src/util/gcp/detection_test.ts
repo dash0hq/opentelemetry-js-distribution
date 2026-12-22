@@ -172,8 +172,10 @@ describe('GCP detection', () => {
       ['Cloud Functions (1st gen)', { FUNCTION_TARGET: 'handler', FUNCTION_NAME: 'my-function' }],
       ['App Engine', { GAE_SERVICE: 'default', GAE_VERSION: 'v1', GAE_INSTANCE: 'abc' }],
       ['a Cloud Run worker pool', { CLOUD_RUN_WORKER_POOL: 'my-pool' }],
+      ['a Cloud Run instance', { CLOUD_RUN_INSTANCE: 'my-instance' }],
       ['App Engine with K_SERVICE', { GAE_SERVICE: 'default', ...serviceEnv }],
       ['a worker pool with CLOUD_RUN_JOB', { CLOUD_RUN_WORKER_POOL: 'my-pool', ...jobEnv }],
+      ['an instance with K_SERVICE', { CLOUD_RUN_INSTANCE: 'my-instance', ...serviceEnv }],
     ] as const) {
       it(`adds nothing and makes no call on ${platform}, even on Compute Engine hardware`, async () => {
         const { all, client } = await detect(googleDmi, env);

@@ -7,7 +7,8 @@
 // the first match:
 //
 //   1. Kubernetes: add nothing, the Dash0 operator sets the attributes.
-//   2. Cloud Functions (1st gen), App Engine, Cloud Run worker pools: add nothing, the upstream GCP detector stays.
+//   2. Cloud Functions (1st gen), App Engine, Cloud Run worker pools and instances: add nothing, the upstream GCP
+//      detector stays.
 //   3. Cloud Run job.
 //   4. Cloud Run service, which includes Cloud Run functions.
 //   5. Compute Engine: the DMI product name starts with Google.
@@ -149,7 +150,8 @@ export function gcpPlatform({ root, env }: Pick<GcpDetectionInputs, 'root' | 'en
   if (
     (isSet('FUNCTION_TARGET') && !isSet('K_CONFIGURATION')) ||
     isSet('GAE_SERVICE') ||
-    isSet('CLOUD_RUN_WORKER_POOL')
+    isSet('CLOUD_RUN_WORKER_POOL') ||
+    isSet('CLOUD_RUN_INSTANCE')
   ) {
     return 'out_of_scope';
   }
