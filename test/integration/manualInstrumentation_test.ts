@@ -15,6 +15,8 @@ import { collector } from './rootHooks';
 import { initFileForNodeJsVersion, sdk3xInitFile } from '../../src/versionMapping';
 
 const appPort = 1302;
+const apiVersionWarning = 'which ignores the OpenTelemetry SDK that the distribution registered with';
+const usesSdk3x = initFileForNodeJsVersion(process.version) === sdk3xInitFile;
 
 // Applications that create spans and log records with their own copy of @opentelemetry/api.
 describe('manual instrumentation', () => {
@@ -38,18 +40,45 @@ describe('manual instrumentation', () => {
       });
     });
 
+    it('should not warn about the @opentelemetry/api version', () => {
+      expect(appUnderTest.getCapturedStderr()).to.not.include(apiVersionWarning);
+    });
+
     after(() => appUnderTest.stop());
   });
 
-  describe('application on @opentelemetry/api 1.10', () => {
+  // Only the 3.x line registers the global API with 1.10, which an application on 1.10 requires.
+  describe('application on @opentelemetry/api 1.10, SDK line on @opentelemetry/api 1.9', () => {
     before(function () {
-      // Only the 3.x line registers the global API with 1.10, which an application on 1.10 requires.
-      if (initFileForNodeJsVersion(process.version) !== sdk3xInitFile) {
+      if (usesSdk3x) {
         this.skip();
       }
     });
 
     const appUnderTest = startApp('test/apps/manual-instrumentation-api-1.10');
+
+    it('should warn about the @opentelemetry/api version', () => {
+      expect(appUnderTest.getCapturedStderr()).to.include(
+        'The application uses @opentelemetry/api 1.10.0, which ignores the OpenTelemetry SDK that the distribution ' +
+          'registered with @opentelemetry/api 1.9.0',
+      );
+    });
+
+    after(() => appUnderTest.stop());
+  });
+
+  describe('application on @opentelemetry/api 1.10, SDK line on @opentelemetry/api 1.10', () => {
+    before(function () {
+      if (!usesSdk3x) {
+        this.skip();
+      }
+    });
+
+    const appUnderTest = startApp('test/apps/manual-instrumentation-api-1.10');
+
+    it('should not warn about the @opentelemetry/api version', () => {
+      expect(appUnderTest.getCapturedStderr()).to.not.include(apiVersionWarning);
+    });
 
     it('should capture manual spans in the trace of the auto-instrumented request', async () => {
       await waitUntil(async () => {

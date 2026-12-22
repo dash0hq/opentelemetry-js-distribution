@@ -4,6 +4,7 @@
 import semver from 'semver';
 
 import { otelSdkAlreadyLoaded } from './util/alreadyInstrumented';
+import { ignoresRegisteredApi, registeredApiVersion, resolveApiVersion } from './util/apiVersion';
 import { ConfigFile, defaultConfigFile, resolveConfigFile, unsupportedConfigFileOutcome } from './util/configFile';
 import { initFileForNodeJsVersion, sdk1xInitFile } from './versionMapping';
 
@@ -57,6 +58,7 @@ function init(configFile: ConfigFile | undefined) {
       }
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       require(initFile);
+      warnIfApplicationIgnoresRegisteredApi();
       return;
     }
 
@@ -76,6 +78,26 @@ if (process.env.DASH0_DISABLE != null && process.env.DASH0_DISABLE.toLowerCase()
     );
   } else {
     init(configFile);
+  }
+}
+
+// @opentelemetry/api ignores a global registration from an older minor version without logging anything, so the
+// application would look instrumented while its own spans and metrics are dropped.
+function warnIfApplicationIgnoresRegisteredApi() {
+  try {
+    const registeredVersion = registeredApiVersion();
+    if (!registeredVersion) {
+      return;
+    }
+    const applicationLocations = process.argv[1] ? [process.argv[1], process.cwd()] : [process.cwd()];
+    const applicationVersion = resolveApiVersion(applicationLocations);
+    if (applicationVersion && ignoresRegisteredApi(applicationVersion, registeredVersion)) {
+      logWarning(
+        `The application uses @opentelemetry/api ${applicationVersion}, which ignores the OpenTelemetry SDK that the distribution registered with @opentelemetry/api ${registeredVersion} on this Node.js runtime version (${process.version}). Spans and metrics that the application creates with @opentelemetry/api will not be recorded, and they will not be part of the traces of auto-instrumented requests. See the README for the @opentelemetry/api version that each Node.js version supports.`,
+      );
+    }
+  } catch {
+    // The check is best effort and must not affect the SDK that has already started.
   }
 }
 
