@@ -2,7 +2,7 @@
   "name": "@dash0/opentelemetry",
   "version": "0.0.0-managed-by-semantic-release",
   "description": "Dash0 OpenTelemetry Wrapper for Node.js",
-  "main": "dist/index.js",
+  "main": "dist/src/index.js",
   "scripts": {
     "build": "node scripts/build.js",
     "verify": "npm run lint && npm test",

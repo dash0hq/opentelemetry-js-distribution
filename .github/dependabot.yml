@@ -28,7 +28,7 @@ updates:
       prefix-development: "chore"
       include: "scope"
 
-  # The OpenTelemetry JS SDK 1.x line, its own npm root, bundled into dist/1.x/init.js. Its packages are pinned to the
+  # The OpenTelemetry JS SDK 1.x line, its own npm root, bundled into dist/src/1.x/. Its packages are pinned to the
   # last releases that support the Node.js versions this line serves, so only patch releases are proposed.
   - package-ecosystem: "npm"
     directory: "/src/1.x"
@@ -48,7 +48,7 @@ updates:
       prefix: "fix"
       include: "scope"
 
-  # The OpenTelemetry JS SDK 2.x line, its own npm root, bundled into dist/2.x/init.js. Its packages are pinned exactly
+  # The OpenTelemetry JS SDK 2.x line, its own npm root, bundled into dist/src/2.x/. Its packages are pinned exactly
   # and updated together in one pull request, so that they move as a matched set, and the tests run against the
   # combination that gets released. This matters in particular for @opentelemetry/sdk-node, because
   # src/2.x/declarativeResourceDetectors.ts, src/2.x/declarativePropagators.ts and src/2.x/declarativeSampler.ts patch
@@ -95,7 +95,7 @@ updates:
       prefix: "fix"
       include: "scope"
 
-  # The OpenTelemetry JS SDK 3.x line, its own npm root, bundled into dist/3.x/init.js. Its packages are pinned exactly
+  # The OpenTelemetry JS SDK 3.x line, its own npm root, bundled into dist/src/3.x/. Its packages are pinned exactly
   # and updated together in one pull request, so that they move as a matched set.
   - package-ecosystem: "npm"
     directory: "/src/3.x"

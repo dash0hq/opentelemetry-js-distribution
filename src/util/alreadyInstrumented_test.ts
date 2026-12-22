@@ -23,7 +23,7 @@ describe('already instrumented', () => {
       otelSdkAlreadyLoaded([
         '/app/node_modules/@opentelemetry/sdk-node/dist/index.cjs.map',
         '/app/node_modules/@opentelemetry/sdk-trace/dist/index.cjs',
-        '/app/node_modules/@dash0/opentelemetry/dist/3.x/init.js',
+        '/app/node_modules/@dash0/opentelemetry/dist/src/3.x/init.js',
       ]),
     ).to.be.false;
   });

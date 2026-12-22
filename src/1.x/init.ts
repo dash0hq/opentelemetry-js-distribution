@@ -38,8 +38,8 @@ const debugOutput = hasOptedIn('DASH0_DEBUG');
 let packageJson;
 let version: string;
 try {
-  // The published bundle is dist/<line>/init.js and the source is src/<line>/init.ts, so package.json is two levels up
-  // from either. The build keeps this require external, so that it reads the published package.json at runtime.
+  // The build keeps this require external and rewrites the path for dist/src/<line>/init.js, so that it reads the
+  // published package.json at runtime.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   packageJson = require('../../package.json');
 } catch (e) {

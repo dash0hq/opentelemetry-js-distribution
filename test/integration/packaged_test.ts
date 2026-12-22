@@ -44,7 +44,8 @@ describe('packaged distribution', function () {
     await runNpmCommand('ci --quiet --no-fund --no-audit', 'test/apps/manual-instrumentation');
     const appConfiguration = defaultAppConfiguration(appPort);
     appConfiguration.path = 'test/apps/manual-instrumentation';
-    appConfiguration.distroPath = path.join(consumerDir, 'node_modules', '@dash0', 'opentelemetry');
+    // The Dash0 operator loads this file by path, so its location is part of the package's contract.
+    appConfiguration.distroPath = path.join(consumerDir, 'node_modules/@dash0/opentelemetry/dist/src/index.js');
     appUnderTest = new ChildProcessWrapper(appConfiguration);
     await appUnderTest.start();
   });

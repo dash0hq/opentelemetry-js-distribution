@@ -2,7 +2,7 @@
   "name": "dash0-opentelemetry-line-3.x",
   "version": "0.0.0",
   "private": true,
-  "description": "OpenTelemetry JS SDK 3.x line of @dash0/opentelemetry, bundled into dist/3.x/init.js. Not published.",
+  "description": "OpenTelemetry JS SDK 3.x line of @dash0/opentelemetry, bundled into dist/src/3.x/init.js. Not published.",
   "license": "Apache-2.0",
   "dependencies": {
     "@opentelemetry/api": "1.10.0",

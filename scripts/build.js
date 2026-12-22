@@ -5,8 +5,8 @@
 
 /* global __dirname, console, process, require */
 
-// Bundles the loader (src/index.ts) and each OpenTelemetry JS SDK line (src/<line>/init.ts) into dist/. Each line is
-// its own npm root (src/<line>/package.json), so a line bundle only contains the packages of that line.
+// Bundles the loader (src/index.ts) and each OpenTelemetry JS SDK line (src/<line>/init.ts) into dist/src/. Each line
+// is its own npm root (src/<line>/package.json), so a line bundle only contains the packages of that line.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -14,6 +14,8 @@ const esbuild = require('esbuild');
 
 const repoRoot = path.join(__dirname, '..');
 const dist = path.join(repoRoot, 'dist');
+// The Dash0 operator loads the distribution by the path dist/src/index.js, not through the main field.
+const outputRoot = path.join(dist, 'src');
 
 // The minimum Node.js version each bundle has to load on. The loader runs on unsupported versions too, to log why it
 // does nothing.
@@ -24,14 +26,14 @@ const targets = [
   { entry: 'src/3.x/init.ts', outfile: '3.x/init.js', target: 'node22', line: '3.x' },
 ];
 
-// init.ts reads our own package.json at runtime, so that telemetry.distro.version is the published version. The path
-// is the same from src/<line>/ and dist/<line>/. Other modules that require ../../package.json, like @grpc/grpc-js,
-// mean their own and are bundled.
+// init.ts reads our own package.json at runtime, so that telemetry.distro.version is the published version. It is one
+// level further up from dist/src/<line>/ than from src/<line>/. Other modules that require ../../package.json, like
+// @grpc/grpc-js, mean their own and are bundled.
 const ownPackageJsonExternal = {
   name: 'own-package-json-external',
   setup(build) {
     build.onResolve({ filter: /^\.\.\/\.\.\/package\.json$/ }, args =>
-      /\/src\/[^/]+\/init\.ts$/.test(args.importer) ? { path: args.path, external: true } : undefined,
+      /\/src\/[^/]+\/init\.ts$/.test(args.importer) ? { path: '../../../package.json', external: true } : undefined,
     );
   },
 };
@@ -63,7 +65,7 @@ async function main() {
     const result = await esbuild.build({
       absWorkingDir: repoRoot,
       entryPoints: [entry],
-      outfile: path.join(dist, outfile),
+      outfile: path.join(outputRoot, outfile),
       bundle: true,
       platform: 'node',
       format: 'cjs',

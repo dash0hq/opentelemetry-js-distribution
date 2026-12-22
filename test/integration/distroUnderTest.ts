@@ -22,7 +22,7 @@ export function stageDistro() {
     return;
   }
   const dist = path.join(repoRoot, 'dist');
-  if (!fs.existsSync(path.join(dist, 'index.js'))) {
+  if (!fs.existsSync(path.join(dist, 'src', 'index.js'))) {
     throw new Error(`There is no build in ${dist}, run npm run build first.`);
   }
   fs.rmSync(stagingRoot, { recursive: true, force: true });
