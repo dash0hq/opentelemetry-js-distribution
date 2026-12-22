@@ -16,8 +16,8 @@ import {
 import { IpcRequest } from '../../util/ipc';
 import sendToParentProcess, { sendReadyToParentProcess } from '../../util/sendToParentProcess';
 
-// for testing purposes, we need a reference to the kafakjs instrumentation
-import { kafkaJsInstrumentation } from '../../../src/util/kafkajs';
+// For testing purposes, we need a reference to the distribution's kafkajs instrumentation, see src/*/kafkajs.ts.
+const kafkaJsInstrumentation = (globalThis as any)[Symbol.for('dash0.opentelemetry.kafkajs-instrumentation')];
 
 const kafka = new Kafka({
   clientId: 'dash0-kafkajs-tests',

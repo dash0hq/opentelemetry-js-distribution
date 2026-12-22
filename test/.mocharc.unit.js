@@ -9,6 +9,7 @@ const semver = require('semver');
 
 module.exports = {
   extension: ['ts'],
+  ignore: ['src/**/node_modules/**'],
   recursive: true,
   require: ['ts-node/register'],
   spec: semver.lt(process.version, '18.19.0')

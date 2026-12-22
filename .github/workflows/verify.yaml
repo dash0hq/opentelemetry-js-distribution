@@ -35,17 +35,26 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
+
+      # Install and build with the current LTS release: esbuild needs Node.js 18 or newer. The tests then run on the
+      # matrix version.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci
+      - run: npm run lines:install
+      - run: npm run build
+
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
-          cache: 'npm'
 
       - name: versions
         run: |
           node --version
           npm --version
-
-      - run: npm ci
 
       - name: lint
         if: ${{ matrix.node-version != '16.x' }}
@@ -60,7 +69,8 @@ jobs:
 
       - name: test
         run: |
-          npm test
+          npm run test:unit
+          npm run test:integration
 
   verify-minimum-version-check:
     name: Verify Minimum Version Check (Node.js ${{ matrix.node-version }})
@@ -75,17 +85,24 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci
+      - run: npm run lines:install
+      - run: npm run build
+
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
-          cache: 'npm'
 
       - name: versions
         run: |
           node --version
           npm --version
-
-      - run: npm install
 
       - name: minimum version integration test
         run: |
@@ -125,9 +142,13 @@ jobs:
         with:
           node-version: "lts/*"
           cache: 'npm'
+          cache-dependency-path: '**/package-lock.json'
       - run: npm ci
+      - run: npm run lines:install
       - name: Verify the integrity of provenance attestations and registry signatures for installed dependencies
-        run: npm audit signatures
+        run: |
+          npm audit signatures
+          npm audit signatures --prefix src/2.x
       - name: Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -55,7 +55,7 @@ export default tseslint.config(
   {
     // Note: These patterns need to have a file type extension, otherwise they will match temp files like `.swp` from
     // vim.
-    files: ['**/.mocharc.*.js'],
+    files: ['**/.mocharc.*.js', 'scripts/**/*.js'],
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
     },
