@@ -1,0 +1,11 @@
+{
+  "cloud.provider": "gcp",
+  "cloud.platform": "gcp_cloud_run",
+  "cloud.account.id": "example-project",
+  "cloud.region": "us-central1",
+  "cloud.resource_id": "//run.googleapis.com/projects/example-project/locations/us-central1/jobs/example-job",
+  "faas.name": "example-job",
+  "faas.instance": "000123456789abcdef0123456789abc3",
+  "gcp.cloud_run.job.execution": "example-job-qsd97",
+  "gcp.cloud_run.job.task_index": 1
+}

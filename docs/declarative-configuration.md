@@ -77,6 +77,12 @@ The `dash0_aws` detector runs whether or not the file names it, unless `DASH0_AW
 With `DASH0_AWS_RESOURCE_DETECTION=false`, the distribution drops a `dash0_aws` entry from the file and logs a warning.
 A file that names the upstream `aws` detector gets `dash0_aws` in place of its EC2, ECS and EKS detectors, keeps its Lambda and Elastic Beanstalk detectors, and the distribution logs a line saying so.
 
+The `dash0_gcp` detector runs whether or not the file names it, unless `DASH0_GCP_RESOURCE_DETECTION=false` is set.
+With `DASH0_GCP_RESOURCE_DETECTION=false`, the distribution drops a `dash0_gcp` entry from the file and logs a warning.
+A file that names the upstream `gcp` detector gets `dash0_gcp` in its place, and the distribution logs a line saying so.
+On Cloud Functions (1st gen), App Engine and Cloud Run worker pools and instances, the file's `gcp` entry runs the upstream GCP detector instead.
+With `DASH0_GCP_RESOURCE_DETECTION=false`, a `gcp` entry makes the file fail to load, as it does without the distribution.
+
 ## Propagators
 
 In addition to the propagators the OpenTelemetry SDK supports, the file can name `xray`, in `composite` or in `composite_list`.
@@ -125,4 +131,5 @@ These continue to work as described in [Configuration](configuration.md):
 * `DASH0_ENABLE_FS_INSTRUMENTATION`
 * `DASH0_FLUSH_ON_SIGTERM_SIGINT`
 * `DASH0_FLUSH_ON_EMPTY_EVENT_LOOP`
+* `DASH0_GCP_RESOURCE_DETECTION`
 * `OTEL_NODE_ENABLED_INSTRUMENTATIONS` (see [Auto-instrumentation](auto-instrumentation.md#enabling-only-specific-instrumentations))

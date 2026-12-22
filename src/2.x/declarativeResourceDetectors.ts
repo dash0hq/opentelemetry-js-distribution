@@ -14,8 +14,8 @@
 // OpenTelemetry JS does not implement yet (https://github.com/open-telemetry/opentelemetry-js/issues/5825). Until it
 // does, we wrap sdk-node's internal createResourceFromConfig: the dash0_* entries are removed from the detector list
 // before upstream sees it, and we run those detectors ourselves. The same names can be registered through the SPI
-// once it exists. dash0_aws is the exception to opting in: it runs unless DASH0_AWS_RESOURCE_DETECTION=false, whether
-// the file names it or not.
+// once it exists. The cloud detectors dash0_aws and dash0_gcp are the exception to opting in: each runs unless its
+// opt-out variable is false, whether the file names it or not.
 //
 // This depends on sdk-node internals, which is why @opentelemetry/sdk-node is pinned to an exact version, and why the
 // integration tests cover a configuration file that names these detectors.
@@ -23,24 +23,26 @@
 import { detectResources, Resource, ResourceDetector, resourceFromAttributes } from '@opentelemetry/resources';
 
 import { patchCreateFromConfigExport } from './sdkNodeCreateFromConfig';
-import {
-  awsDetectorName,
-  awsDisabledButNamedMessage,
-  upstreamAwsDetectorName,
-  upstreamAwsReplacedMessage,
-} from '../util/aws/settings';
 
 export const serviceNameDetectorName = 'dash0_service_name';
 
 export type CreateResourceFromConfig = (resourceConfig?: any, ...rest: unknown[]) => Resource;
 
-/** The dash0_aws detector, which ranks above upstream's detectors. */
-export interface AwsDetectorTier {
+/** A cloud detector, such as dash0_aws, which ranks above upstream's detectors and runs without being named. */
+export interface CloudDetectorTier {
+  /** The detector's name in a configuration file, e.g. dash0_aws. */
+  name: string;
+  /** The name of the upstream detector it replaces, e.g. aws, which upstream rejects in a configuration file. */
+  upstreamName: string;
   detector: ResourceDetector;
-  /** Whether dash0_aws runs, i.e. unless DASH0_AWS_RESOURCE_DETECTION=false. */
+  /** Whether the detector runs, i.e. unless its opt-out variable is false. */
   enabled: boolean;
-  /** Returns the detectors of the upstream aws group that dash0_aws does not replace: Lambda and Elastic Beanstalk. */
+  /** Returns the upstream detectors that an entry naming upstreamName still runs, e.g. Lambda and Elastic Beanstalk. */
   upstreamKept: () => ResourceDetector[];
+  /** Returns the line to log for an entry naming upstreamName, or undefined if that entry replaces nothing. */
+  upstreamReplacedMessage: () => string | undefined;
+  /** Returns the line to log for an entry naming the detector while it is disabled. */
+  disabledButNamedMessage: () => string;
   /** Logs one line. */
   log: (line: string) => void;
 }
@@ -52,46 +54,56 @@ export interface AwsDetectorTier {
  * upstream's detectors, with one exception: the service.name from the service name fallback replaces the SDK's
  * unknown_service default. It only applies when upstream did not produce any other service name.
  *
- * Attributes from dash0_aws rank above upstream's detectors, so that host.id is the instance ID, and below the file's
- * own attributes. It runs while enabled, whether the file names it or not. While disabled, a dash0_aws entry is dropped
- * with a warning. While enabled, an entry of the upstream aws group, which upstream would reject, runs as dash0_aws plus
- * the group's Lambda and Elastic Beanstalk detectors.
+ * Attributes from the cloud detectors rank above upstream's detectors, so that host.id is the instance ID, and below
+ * the file's own attributes. Each runs while enabled, whether the file names it or not. While disabled, an entry naming
+ * it is dropped with a warning. While enabled, an entry naming the upstream detector it replaces, which upstream would
+ * reject, runs as the cloud detector plus the upstream detectors it keeps.
  */
 export function wrapCreateResourceFromConfig(
   original: CreateResourceFromConfig,
   detectors: Record<string, ResourceDetector>,
-  aws?: AwsDetectorTier,
+  clouds: CloudDetectorTier[] = [],
 ): CreateResourceFromConfig {
   return (resourceConfig, ...rest) => {
     const detection = resourceConfig?.['detection/development'];
     const requested: string[] = [];
     const remaining: unknown[] = [];
-    let awsDropped = 0;
-    let upstreamAwsReplaced = 0;
+    const dropped = new Map<CloudDetectorTier, number>();
+    const upstreamReplaced = new Map<CloudDetectorTier, number>();
+    const increment = (counts: Map<CloudDetectorTier, number>, cloud: CloudDetectorTier) =>
+      counts.set(cloud, (counts.get(cloud) ?? 0) + 1);
     for (const entry of detection?.detectors ?? []) {
       // Entries with more than one key go to upstream unchanged, which rejects them.
       const keys = entry != null && typeof entry === 'object' ? Object.keys(entry) : [];
       const name = keys.length === 1 ? keys[0] : undefined;
-      if (aws && name === awsDetectorName) {
-        if (!aws.enabled) {
-          awsDropped++;
+      const named = clouds.find(cloud => cloud.name === name);
+      const upstream = clouds.find(cloud => cloud.enabled && cloud.upstreamName === name);
+      if (named) {
+        if (!named.enabled) {
+          increment(dropped, named);
         }
-      } else if (aws?.enabled && name === upstreamAwsDetectorName) {
-        upstreamAwsReplaced++;
+      } else if (upstream) {
+        increment(upstreamReplaced, upstream);
       } else if (name !== undefined && Object.prototype.hasOwnProperty.call(detectors, name)) {
         requested.push(name);
       } else {
         remaining.push(entry);
       }
     }
-    if (requested.length === 0 && !aws?.enabled && awsDropped === 0) {
+    const enabledClouds = clouds.filter(cloud => cloud.enabled);
+    if (requested.length === 0 && enabledClouds.length === 0 && dropped.size === 0) {
       return original(resourceConfig, ...rest);
     }
-    for (let i = 0; i < awsDropped; i++) {
-      aws?.log(awsDisabledButNamedMessage());
-    }
-    for (let i = 0; i < upstreamAwsReplaced; i++) {
-      aws?.log(upstreamAwsReplacedMessage('The configuration file', upstreamAwsDetectorName));
+    for (const cloud of clouds) {
+      for (let i = 0; i < (dropped.get(cloud) ?? 0); i++) {
+        cloud.log(cloud.disabledButNamedMessage());
+      }
+      for (let i = 0; i < (upstreamReplaced.get(cloud) ?? 0); i++) {
+        const message = cloud.upstreamReplacedMessage();
+        if (message !== undefined) {
+          cloud.log(message);
+        }
+      }
     }
 
     const upstreamResource = original(
@@ -107,15 +119,18 @@ export function wrapCreateResourceFromConfig(
         ? detectResources({ detectors: lowPrecedence }).merge(upstreamResource)
         : upstreamResource;
 
-    if (aws?.enabled) {
+    if (enabledClouds.length > 0) {
       const fileKeys = fileAttributeKeys(original, resourceConfig);
-      // Later detectors win, so dash0_aws outranks the kept upstream detectors, e.g. cloud.platform on Beanstalk.
-      const awsDetectors = [...(upstreamAwsReplaced > 0 ? aws.upstreamKept() : []), aws.detector];
-      for (const detector of awsDetectors) {
-        const attributes = detectResources({ detectors: [detector] })
-          .getRawAttributes()
-          .filter(([key]) => !fileKeys.has(key));
-        resource = resource.merge(resourceFromAttributes(Object.fromEntries(attributes)));
+      for (const cloud of enabledClouds) {
+        // Later detectors win, so the cloud detector outranks the upstream detectors it keeps, e.g. cloud.platform on
+        // Beanstalk.
+        const cloudDetectors = [...(upstreamReplaced.has(cloud) ? cloud.upstreamKept() : []), cloud.detector];
+        for (const detector of cloudDetectors) {
+          const attributes = detectResources({ detectors: [detector] })
+            .getRawAttributes()
+            .filter(([key]) => !fileKeys.has(key));
+          resource = resource.merge(resourceFromAttributes(Object.fromEntries(attributes)));
+        }
       }
     }
 
@@ -170,9 +185,9 @@ function hasDefaultServiceName(resource: Resource): boolean {
  */
 export function installDeclarativeResourceDetectors(
   detectors: Record<string, ResourceDetector>,
-  aws?: AwsDetectorTier,
+  clouds: CloudDetectorTier[] = [],
 ): string | undefined {
   return patchCreateFromConfigExport<CreateResourceFromConfig>('createResourceFromConfig', original =>
-    wrapCreateResourceFromConfig(original, detectors, aws),
+    wrapCreateResourceFromConfig(original, detectors, clouds),
   );
 }

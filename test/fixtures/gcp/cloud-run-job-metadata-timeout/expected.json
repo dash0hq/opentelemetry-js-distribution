@@ -1,0 +1,7 @@
+{
+  "cloud.provider": "gcp",
+  "cloud.platform": "gcp_cloud_run",
+  "faas.name": "example-job",
+  "gcp.cloud_run.job.execution": "example-job-qsd97",
+  "gcp.cloud_run.job.task_index": 1
+}

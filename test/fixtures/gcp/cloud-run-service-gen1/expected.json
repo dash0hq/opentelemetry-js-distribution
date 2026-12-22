@@ -1,0 +1,10 @@
+{
+  "cloud.provider": "gcp",
+  "cloud.platform": "gcp_cloud_run",
+  "cloud.account.id": "example-project",
+  "cloud.region": "us-central1",
+  "cloud.resource_id": "//run.googleapis.com/projects/example-project/locations/us-central1/services/example-service-gen1",
+  "faas.name": "example-service-gen1",
+  "faas.version": "example-service-gen1-00002-djd",
+  "faas.instance": "000123456789abcdef0123456789abc1"
+}
