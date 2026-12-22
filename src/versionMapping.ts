@@ -5,11 +5,14 @@ import semver from 'semver';
 
 export const sdk1xInitFile = './1.x/init';
 export const sdk2xInitFile = './2.x/init';
+export const sdk3xInitFile = './3.x/init';
 
 const versionMapping = [
   // OpenTelemetry JS SDK 1.x, supports Node.js 14.x - 18.18.2, and 20.0.0-20.5.1.
   ['>=16.0.0 <18.19.0', sdk1xInitFile],
   ['>=20.0.0 <20.6.0', sdk1xInitFile],
+  // OpenTelemetry JS SDK 3.x, supports Node.js >= 22.15.0
+  ['>=22.15.0', sdk3xInitFile],
   // OpenTelemetry JS SDK 2.x, supports Node.js >= 18.19.0 || >= 20.6.0
   ['>=18.19.0', sdk2xInitFile],
 ];

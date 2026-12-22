@@ -44,7 +44,7 @@ function init(configFile: ConfigFile | undefined) {
     const initFile = initFileForNodeJsVersion(nodeJsRuntimeVersion);
     if (initFile) {
       if (initFile === sdk1xInitFile && configFile) {
-        // Declarative configuration requires OpenTelemetry JS SDK 2.x
+        // Declarative configuration requires OpenTelemetry JS SDK 2.x or later
         const unsupported = unsupportedConfigFileOutcome(
           configFile,
           process.env.DASH0_OTEL_COLLECTOR_BASE_URL != null,

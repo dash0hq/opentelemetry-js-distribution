@@ -1,0 +1,419 @@
+// SPDX-FileCopyrightText: Copyright 2026 Dash0 Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+import { logs, SpanKind, trace } from '@opentelemetry/api';
+import { logs as legacyLogs } from '@opentelemetry/api-logs';
+import { getNodeAutoInstrumentations, getResourceDetectors } from '@opentelemetry/auto-instrumentations-node';
+import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-proto';
+import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-proto';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
+import { containerDetector } from '@opentelemetry/resource-detector-container';
+import {
+  ResourceDetector,
+  envDetector,
+  hostDetector,
+  processDetector,
+  defaultResource,
+  resourceFromAttributes,
+} from '@opentelemetry/resources';
+import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
+import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
+import { NodeSDK, NodeSDKConfiguration, startNodeSdk } from '@opentelemetry/sdk-node';
+import {
+  AlwaysOnSampler,
+  BatchSpanProcessor,
+  ConsoleSpanExporter,
+  Sampler,
+  SpanExporter,
+  SpanProcessor,
+} from '@opentelemetry/sdk-trace';
+
+import {
+  batchLogRecordProcessorOptionsFromEnvironment,
+  batchSpanProcessorOptionsFromEnvironment,
+} from './batchOptions';
+import { CloudDetectorTier, createDeclarativeConfig, serviceNameDetectorName } from './declarativeConfig';
+import AwsDetector from './detectors/node/opentelemetry-resource-detector-aws';
+import Dash0GcpDetector from './detectors/node/opentelemetry-resource-detector-gcp';
+import PodUidDetector from './detectors/node/opentelemetry-resource-detector-kubernetes-pod';
+import ServiceNameFallbackDetector from './detectors/node/opentelemetry-resource-detector-service-name-fallback';
+import { createPropagator } from './propagator';
+import {
+  ConfigFile,
+  defaultOtlpEndpointFromCollectorBaseUrl,
+  resolveConfigFile,
+  withConfigFileInEnv,
+} from '../util/configFile';
+import {
+  awsDetectionEnabled,
+  awsDetectorName,
+  awsDisabledButNamedMessage,
+  isReplacedUpstreamAwsDetector,
+  resourceAttributeKeysFromEnvironment,
+  upstreamAwsDetectorName,
+  upstreamAwsReplacedMessage,
+  withoutReplacedUpstreamAwsDetectors,
+} from '../util/aws/settings';
+import {
+  gcpDetectionEnabled,
+  gcpDetectorName,
+  gcpDisabledButNamedMessage,
+  replacesUpstreamGcpDetector,
+  upstreamGcpDetectorName,
+  upstreamGcpReplacedMessage,
+  withoutUpstreamGcpDetector,
+} from '../util/gcp/settings';
+import {
+  hasOptedIn,
+  hasOptedOut,
+  parseNumericEnvironmentVariableWithDefault,
+  tracesSamplerIsSet,
+  withEnvironmentVariable,
+} from '../util/environment';
+import { kafkaJsInstrumentation } from './kafkajs';
+
+const logPrefix = 'Dash0 OpenTelemetry distribution for Node.js:';
+const debugOutput = hasOptedIn('DASH0_DEBUG');
+
+let packageJson;
+let version: string;
+try {
+  // The published bundle is dist/<line>/init.js and the source is src/<line>/init.ts, so package.json is two levels up
+  // from either. The build keeps this require external, so that it reads the published package.json at runtime.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  packageJson = require('../../package.json');
+} catch (e) {
+  printDebugStderr(
+    'Unable to find our own package.json file, will not transmit telemetry.distro.version. This warning can be safely ignored.',
+    e,
+  );
+}
+
+if (packageJson) {
+  // Make sure this is our own package.json file.
+  if (packageJson.name === '@dash0/opentelemetry') {
+    version = packageJson.version;
+  } else {
+    printDebugStderr(
+      `Unexpected package name in our own package.json: ${packageJson.name}, will not transmit telemetry.distro.version. This warning can be safely ignored.`,
+    );
+  }
+}
+
+let sdkShutdownHasBeenCalled = false;
+
+// Note: There is a check in index.ts that a configuration file or DASH0_OTEL_COLLECTOR_BASE_URL is present.
+const configFile = resolveConfigFile();
+const baseUrl = process.env.DASH0_OTEL_COLLECTOR_BASE_URL;
+
+const sdk: { shutdown: () => Promise<void> } = configFile
+  ? startSdkFromConfigFile(configFile)
+  : startSdkFromEnvironment();
+
+createBootstrapSpanIfRequested();
+installProcessExitHandlers();
+
+function startSdkFromEnvironment(): NodeSDK {
+  printDebugStdout('Starting NodeSDK.');
+  const configuration: Partial<NodeSDKConfiguration> = {
+    spanProcessors: spanProcessors(),
+    metricReaders: [metricsReader()],
+    logRecordProcessors: [logRecordProcessor()],
+    instrumentations: instrumentations(),
+    resource: defaultResource().merge(distroResource()),
+    resourceDetectors: resourceDetectors(),
+    textMapPropagator: createPropagator(),
+    sampler: defaultSampler(),
+  };
+  const nodeSdk = new NodeSDK(configuration);
+  nodeSdk.start();
+  bridgeLegacyLogsApi();
+  printDebugStdout('NodeSDK started.');
+  return nodeSdk;
+}
+
+function startSdkFromConfigFile(configFile: ConfigFile) {
+  // With a configuration file, the file is the complete SDK configuration: startNodeSdk builds all providers,
+  // exporters and the resource from it, and only accepts the instrumentations and the Dash0 components from us.
+  // Environment variables other than those the file references via ${...} substitution are ignored, as the
+  // specification requires. This also means that DASH0_DEBUG_PRINT_SPANS does not apply, and that the Dash0 resource
+  // detectors and the telemetry.distro.* attributes only apply if the file names them as detectors (see
+  // declarativeConfig.ts). dash0_aws and dash0_gcp are the exception: each runs unless its opt-out variable is false,
+  // whether the file names it or not.
+  defaultOtlpEndpointFromCollectorBaseUrl();
+  printDebugStdout(`Starting OpenTelemetry SDK from configuration file ${configFile.path}.`);
+  const { componentProviderRegistry, customizeConfig } = createDeclarativeConfig({
+    detectors: {
+      dash0_distribution: { detect: () => ({ attributes: distroResource().attributes }) },
+      dash0_kubernetes: new PodUidDetector(),
+      [serviceNameDetectorName]: new ServiceNameFallbackDetector({ declarative: true }),
+    },
+    clouds: cloudDetectorTiers(),
+    log: line => console.error(logPrefix, line),
+  });
+  // startNodeSdk does not throw on an invalid or missing file, it logs the problem via diag and returns a no-op SDK.
+  const sdk = withConfigFileInEnv(configFile, () =>
+    startNodeSdk({
+      instrumentations: instrumentations(),
+      componentProviderRegistries: [componentProviderRegistry],
+      customizeConfig,
+    }),
+  );
+  bridgeLegacyLogsApi();
+  printDebugStdout('OpenTelemetry SDK started from configuration file.');
+  return sdk;
+}
+
+/**
+ * Registers the global LoggerProvider with @opentelemetry/api-logs as well, so that application and library code that
+ * still emits logs through that package is recorded. @opentelemetry/api 1.10 has its own logs API and global, and SDK
+ * 3.x only registers with that one.
+ */
+function bridgeLegacyLogsApi() {
+  legacyLogs.setGlobalLoggerProvider(logs.getLoggerProvider());
+}
+
+/** Returns dash0_aws and dash0_gcp for a configuration file, with the upstream detectors each replaces or keeps. */
+function cloudDetectorTiers(): CloudDetectorTier[] {
+  const upstream = (name: string) =>
+    withEnvironmentVariable('OTEL_NODE_RESOURCE_DETECTORS', name, getResourceDetectors);
+  return [
+    {
+      name: awsDetectorName,
+      upstreamName: upstreamAwsDetectorName,
+      detector: new AwsDetector(),
+      enabled: awsDetectionEnabled(),
+      upstreamKept: () =>
+        upstream(upstreamAwsDetectorName).filter(detector => !isReplacedUpstreamAwsDetector(detector)),
+      upstreamReplacedMessage: () => upstreamAwsReplacedMessage('The configuration file', upstreamAwsDetectorName),
+      disabledButNamedMessage: awsDisabledButNamedMessage,
+    },
+    {
+      name: gcpDetectorName,
+      upstreamName: upstreamGcpDetectorName,
+      detector: new Dash0GcpDetector(),
+      enabled: gcpDetectionEnabled(),
+      // On the platforms dash0_gcp leaves to upstream, a gcp entry runs the upstream GCP detector.
+      upstreamKept: () => (replacesUpstreamGcpDetector() ? [] : upstream(upstreamGcpDetectorName)),
+      upstreamReplacedMessage: () =>
+        replacesUpstreamGcpDetector()
+          ? upstreamGcpReplacedMessage('The configuration file', upstreamGcpDetectorName)
+          : undefined,
+      disabledButNamedMessage: gcpDisabledButNamedMessage,
+    },
+  ];
+}
+
+function instrumentations() {
+  return [
+    //
+    getNodeAutoInstrumentations(createInstrumentationConfig()),
+    kafkaJsInstrumentation,
+  ];
+}
+
+/**
+ * Returns always_on if OTEL_TRACES_SAMPLER is unset or blank, so that this process records its spans whatever the
+ * sampled flag of an incoming parent says. Otherwise returns undefined, and NodeSDK builds the sampler the user named.
+ */
+function defaultSampler(): Sampler | undefined {
+  return tracesSamplerIsSet() ? undefined : new AlwaysOnSampler();
+}
+
+function spanProcessors(): SpanProcessor[] {
+  const spanProcessors: SpanProcessor[] = [batchSpanProcessor(new OTLPTraceExporter({ url: `${baseUrl}/v1/traces` }))];
+
+  if (process.env.DASH0_DEBUG_PRINT_SPANS != null && process.env.DASH0_DEBUG_PRINT_SPANS.toLowerCase() === 'true') {
+    spanProcessors.push(batchSpanProcessor(new ConsoleSpanExporter()));
+  }
+  return spanProcessors;
+}
+
+// SDK 3.x components do not read OTEL_BSP_* and OTEL_BLRP_* themselves, only NodeSDK does for the processors it creates.
+function batchSpanProcessor(exporter: SpanExporter): BatchSpanProcessor {
+  return new BatchSpanProcessor({ ...batchSpanProcessorOptionsFromEnvironment(), exporter });
+}
+
+function metricsReader(): PeriodicExportingMetricReader {
+  // Implement support for config of metric export timeout/interval via environment variables here in the distribution
+  // until https://github.com/open-telemetry/opentelemetry-js/issues/4655 has been implemented.
+  // The default values are taken from
+  // https://github.com/open-telemetry/opentelemetry-js/blob/812c774998fb60a0c666404ae71b1d508e0568f4/packages/sdk-metrics/src/export/PeriodicExportingMetricReader.ts#L97-L98
+  const exportIntervalMillis = parseNumericEnvironmentVariableWithDefault('OTEL_METRIC_EXPORT_INTERVAL', 60000);
+  const exportTimeoutMillis = parseNumericEnvironmentVariableWithDefault('OTEL_METRIC_EXPORT_TIMEOUT', 30000);
+
+  return new PeriodicExportingMetricReader({
+    exporter: new OTLPMetricExporter({
+      url: `${baseUrl}/v1/metrics`,
+    }),
+    exportIntervalMillis,
+    exportTimeoutMillis,
+  });
+}
+
+function logRecordProcessor() {
+  return new BatchLogRecordProcessor({
+    ...batchLogRecordProcessorOptionsFromEnvironment(),
+    exporter: new OTLPLogExporter({
+      url: `${baseUrl}/v1/logs`,
+    }),
+  });
+}
+
+function createInstrumentationConfig(): any {
+  const instrumentationConfig: any = {};
+  if (!hasOptedIn('DASH0_ENABLE_FS_INSTRUMENTATION')) {
+    instrumentationConfig['@opentelemetry/instrumentation-fs'] = {
+      enabled: false,
+    };
+  }
+  return instrumentationConfig;
+}
+
+function distroResource() {
+  const distroResourceAttributes: any = {
+    'telemetry.distro.name': 'dash0-nodejs',
+  };
+  if (version) {
+    distroResourceAttributes['telemetry.distro.version'] = version;
+  }
+  return resourceFromAttributes(distroResourceAttributes);
+}
+
+function resourceDetectors(): ResourceDetector[] {
+  // Copy the behavior of the NodeSDK constructor with regard to resource detectors and OTEL_NODE_RESOURCE_DETECTORS,
+  // but add the Dash0 detectors.
+  // https://github.com/open-telemetry/opentelemetry-js/blob/6f753cca7e48466d8dad1ddf372f0e6caa60c256/experimental/packages/opentelemetry-sdk-node/src/sdk.ts#L247-L257
+  const awsEnabled = awsDetectionEnabled();
+  let detectors: ResourceDetector[];
+  const configuredDetectors = getStringFromEnv('OTEL_NODE_RESOURCE_DETECTORS');
+  if (configuredDetectors) {
+    detectors = getResourceDetectors();
+    if (awsEnabled) {
+      detectors = withoutReplacedUpstreamAwsDetectors(detectors, configuredDetectors, line =>
+        console.error(logPrefix, line),
+      );
+    }
+    if (replacesUpstreamGcpDetector()) {
+      detectors = withoutUpstreamGcpDetector(detectors, configuredDetectors, line => console.error(logPrefix, line));
+    }
+  } else {
+    detectors = [envDetector, processDetector, containerDetector, hostDetector];
+  }
+  if (awsEnabled) {
+    // After the generic detectors, so that host.id is the instance ID.
+    detectors.push(new AwsDetector({ explicitKeys: () => resourceAttributeKeysFromEnvironment(process.env) }));
+  }
+  if (gcpDetectionEnabled()) {
+    // After the generic detectors, so that host.id is the instance ID.
+    detectors.push(new Dash0GcpDetector({ explicitKeys: () => resourceAttributeKeysFromEnvironment(process.env) }));
+  }
+  detectors.push(new PodUidDetector());
+  detectors.push(new ServiceNameFallbackDetector());
+  return detectors;
+}
+
+function createBootstrapSpanIfRequested() {
+  if (process.env.DASH0_BOOTSTRAP_SPAN != null) {
+    const tracer = trace.getTracer('dash0-nodejs-distribution');
+    tracer //
+      .startSpan(process.env.DASH0_BOOTSTRAP_SPAN, {
+        root: true,
+        kind: SpanKind.INTERNAL,
+      })
+      .end();
+  }
+}
+
+function installProcessExitHandlers() {
+  if (hasOptedIn('DASH0_FLUSH_ON_SIGTERM_SIGINT')) {
+    printDebugStdout('Installing process exit handler for SIGTERM/SIGINT.');
+    (['SIGTERM', 'SIGINT'] as const).forEach(signal => {
+      process.once(signal, () => onProcessExit(signal));
+    });
+  }
+
+  if (!hasOptedOut('DASH0_FLUSH_ON_EMPTY_EVENT_LOOP')) {
+    printDebugStdout('Installing process exit handler.');
+    // Node.js passes process.exitCode to beforeExit listeners, which must not be mistaken for a signal.
+    process.once('beforeExit', () => onProcessExit());
+  }
+}
+
+async function onProcessExit(signal?: NodeJS.Signals) {
+  if (signal) {
+    printDebugStdout('Running process exit handler for signal:', signal);
+  } else {
+    printDebugStdout('Running process exit handler.');
+  }
+  let timedOut = false;
+  try {
+    timedOut = await executePromiseWithTimeout(gracefulSdkShutdown(), 500);
+  } finally {
+    if (signal) {
+      // The once listener is gone, so re-raising the signal terminates the process with the default action.
+      printDebugStdout('Re-raising signal', signal);
+      process.kill(process.pid, signal);
+    } else if (timedOut) {
+      printDebugStdout('Timeout for graceful SDK shutdown exceeded, exiting.');
+      process.exit();
+    }
+  }
+}
+
+async function gracefulSdkShutdown() {
+  if (sdkShutdownHasBeenCalled) {
+    printDebugStdout('Ignoring repeated request for graceful SDK shutdown.');
+    return;
+  }
+
+  try {
+    printDebugStdout('Triggering graceful SDK shutdown.');
+    sdkShutdownHasBeenCalled = true;
+    await sdk.shutdown();
+
+    printDebugStdout('OpenTelemetry SDK has been shut down successfully.');
+  } catch (err) {
+    console.error(logPrefix, 'Error shutting down the OpenTelemetry SDK:', err);
+  }
+}
+
+/** Resolves to true if the timeout elapsed before the promise settled. */
+function executePromiseWithTimeout(promise: Promise<any>, timeoutMillis: number): Promise<boolean> {
+  let setTimeoutId: NodeJS.Timeout;
+  const timeoutPromise = new Promise<boolean>(resolve => {
+    setTimeoutId = setTimeout(() => {
+      resolve(true);
+    }, timeoutMillis);
+  });
+
+  return Promise.race([
+    //
+    promise.then(() => false),
+    timeoutPromise,
+  ]).finally(() => {
+    if (setTimeoutId) {
+      clearTimeout(setTimeoutId);
+    }
+  });
+}
+
+function getStringFromEnv(key: string): string | undefined {
+  const raw = process.env[key];
+  if (raw == null || raw.trim() === '') {
+    return undefined;
+  }
+  return raw;
+}
+
+function printDebugStdout(message: string, ...additional: any[]) {
+  if (debugOutput) {
+    console.log(logPrefix, message, ...additional);
+  }
+}
+
+function printDebugStderr(message: string, ...additional: any[]) {
+  if (debugOutput) {
+    console.error(logPrefix, message, ...additional);
+  }
+}

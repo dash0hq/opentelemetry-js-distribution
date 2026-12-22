@@ -1,0 +1,28 @@
+{
+  "name": "dash0-opentelemetry-line-3.x",
+  "version": "0.0.0",
+  "private": true,
+  "description": "OpenTelemetry JS SDK 3.x line of @dash0/opentelemetry, bundled into dist/3.x/init.js. Not published.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/api-config": "0.303.0",
+    "@opentelemetry/api-logs": "0.223.0",
+    "@opentelemetry/auto-configuration-propagators": "0.6.1",
+    "@opentelemetry/auto-instrumentations-node": "0.85.0",
+    "@opentelemetry/core": "3.2.0",
+    "@opentelemetry/exporter-logs-otlp-proto": "0.303.0",
+    "@opentelemetry/exporter-metrics-otlp-proto": "0.303.0",
+    "@opentelemetry/exporter-trace-otlp-proto": "0.303.0",
+    "@opentelemetry/instrumentation-kafkajs": "0.36.0",
+    "@opentelemetry/propagator-aws-xray": "3.0.0",
+    "@opentelemetry/resource-detector-container": "0.9.4",
+    "@opentelemetry/resources": "3.2.0",
+    "@opentelemetry/sdk-config": "0.303.0",
+    "@opentelemetry/sdk-logs": "3.2.0",
+    "@opentelemetry/sdk-metrics": "3.2.0",
+    "@opentelemetry/sdk-node": "0.303.0",
+    "@opentelemetry/sdk-trace": "3.2.0",
+    "@opentelemetry/semantic-conventions": "1.45.0"
+  }
+}

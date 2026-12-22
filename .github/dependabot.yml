@@ -95,6 +95,23 @@ updates:
       prefix: "fix"
       include: "scope"
 
+  # The OpenTelemetry JS SDK 3.x line, its own npm root, bundled into dist/3.x/init.js. Its packages are pinned exactly
+  # and updated together in one pull request, so that they move as a matched set.
+  - package-ecosystem: "npm"
+    directory: "/src/3.x"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Europe/Berlin"
+    groups:
+      opentelemetry:
+        patterns:
+          - "@opentelemetry/*"
+    commit-message:
+      prefix: "fix"
+      include: "scope"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

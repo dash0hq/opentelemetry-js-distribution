@@ -18,7 +18,7 @@
     "test:integration:minimum-version-check": "mocha --config test/.mocharc.integration.minimum-version-check.js --require ts-node/register --require test/integration/rootHooks.ts",
     "test:coverage": "nyc npm run test",
     "start-collector": "node --require ts-node/register test/collector/index.ts",
-    "lines:install": "npm ci --prefix src/1.x --no-audit --no-fund && npm ci --prefix src/2.x --no-audit --no-fund",
+    "lines:install": "npm ci --prefix src/1.x --no-audit --no-fund && npm ci --prefix src/2.x --no-audit --no-fund && npm ci --prefix src/3.x --no-audit --no-fund",
     "typecheck": "tsc --noEmit"
   },
   "files": [

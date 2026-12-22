@@ -23,6 +23,10 @@ jobs:
           # 18.x evaluates to a 18.x line >= 18.19.0, and hence will be run with OpenTelemetry JS SDK 2.x.
           - '18.x'
           - '20.x'
+          # 22.14.x is the most recent 22.x version that is _not_ supported by OpenTelemetry JS SDK 3.x, hence we test it
+          # individually. (Should run with OpenTelemetry JS SDK 2.x.)
+          - '22.14.x'
+          # 22.x and later evaluate to versions >= 22.15.0, and hence will be run with OpenTelemetry JS SDK 3.x.
           - '22.x'
           - '24.x'
           # We usually test with LTS releases (i.e. even-numbered releases) plus the latest non-LTS (odd-numbered)
@@ -150,6 +154,7 @@ jobs:
           npm audit signatures
           npm audit signatures --prefix src/1.x
           npm audit signatures --prefix src/2.x
+          npm audit signatures --prefix src/3.x
       - name: Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

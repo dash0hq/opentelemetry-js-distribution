@@ -21,6 +21,7 @@ const targets = [
   { entry: 'src/index.ts', outfile: 'index.js', target: 'node14' },
   { entry: 'src/1.x/init.ts', outfile: '1.x/init.js', target: 'node16', line: '1.x' },
   { entry: 'src/2.x/init.ts', outfile: '2.x/init.js', target: 'node18', line: '2.x' },
+  { entry: 'src/3.x/init.ts', outfile: '3.x/init.js', target: 'node22', line: '3.x' },
 ];
 
 // init.ts reads our own package.json at runtime, so that telemetry.distro.version is the published version. The path
@@ -35,6 +36,27 @@ const ownPackageJsonExternal = {
   },
 };
 
+// Resolves import statements like require calls, so that packages with conditional exports contribute their CommonJS
+// build, as they do when Node.js loads the distribution with require. Their ESM builds use import.meta.url, which has
+// no value in a CommonJS bundle.
+const resolveAsRequire = {
+  name: 'resolve-as-require',
+  setup(build) {
+    build.onResolve({ filter: /^[^./]/ }, async args => {
+      if (args.kind !== 'import-statement' || args.pluginData?.resolveAsRequire) {
+        return undefined;
+      }
+      const result = await build.resolve(args.path, {
+        kind: 'require-call',
+        importer: args.importer,
+        resolveDir: args.resolveDir,
+        pluginData: { resolveAsRequire: true },
+      });
+      return result.errors.length > 0 ? undefined : result;
+    });
+  },
+};
+
 async function main() {
   fs.rmSync(dist, { recursive: true, force: true });
   for (const { entry, outfile, target, line } of targets) {
@@ -46,11 +68,14 @@ async function main() {
       platform: 'node',
       format: 'cjs',
       target,
+      // Resolve packages as Node.js does for require: without esbuild's default module condition and module field.
+      conditions: [],
+      mainFields: ['main'],
       // isReplacedUpstreamAwsDetector and others identify upstream classes by constructor name.
       keepNames: true,
       sourcemap: 'linked',
       sourcesContent: false,
-      plugins: [ownPackageJsonExternal],
+      plugins: [ownPackageJsonExternal, resolveAsRequire],
       metafile: true,
       logLevel: 'warning',
     });

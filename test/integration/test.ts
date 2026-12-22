@@ -846,7 +846,7 @@ describe('attach', () => {
       return appConfiguration;
     }
 
-    describe('with OpenTelemetry JS SDK 2.x', () => {
+    describe('with OpenTelemetry JS SDK 2.x or later', () => {
       before(function () {
         if (usesSdk1x()) {
           this.skip();
