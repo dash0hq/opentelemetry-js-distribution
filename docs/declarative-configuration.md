@@ -49,6 +49,7 @@ On older Node.js versions, the configuration file is ignored, and the distributi
 A warning is logged when the ignored file was set via `OTEL_CONFIG_FILE`, but not for the default file.
 
 If the file cannot be loaded, an error is logged and the application keeps running without telemetry.
+On Node.js 22.15.0 and later, a resource detector name that the SDK does not know is skipped with a warning; before that, it makes the file fail to load.
 
 ## Combining the file with DASH0_OTEL_COLLECTOR_BASE_URL
 
@@ -81,7 +82,7 @@ The `dash0_gcp` detector runs whether or not the file names it, unless `DASH0_GC
 With `DASH0_GCP_RESOURCE_DETECTION=false`, the distribution drops a `dash0_gcp` entry from the file and logs a warning.
 A file that names the upstream `gcp` detector gets `dash0_gcp` in its place, and the distribution logs a line saying so.
 On Cloud Functions (1st gen), App Engine and Cloud Run worker pools and instances, the file's `gcp` entry runs the upstream GCP detector instead.
-With `DASH0_GCP_RESOURCE_DETECTION=false`, a `gcp` entry makes the file fail to load, as it does without the distribution.
+With `DASH0_GCP_RESOURCE_DETECTION=false`, the SDK does not know a `gcp` entry: it skips the entry with a warning on Node.js 22.15.0 and later, and fails to load the file before that.
 
 ## Propagators
 

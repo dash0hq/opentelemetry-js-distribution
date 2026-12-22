@@ -25,18 +25,22 @@ See [Configuration](configuration.md) and [Resource detection](resource-detectio
 **Graceful self-deactivation.** The distribution disables itself, instead of breaking the application, when the application is already instrumented with the OpenTelemetry SDK, when the Node.js version is not supported, or when no export destination is configured.
 See [Kubernetes injection](kubernetes-injection.md).
 
-## Two OpenTelemetry SDK lines
+## Three OpenTelemetry SDK lines
 
-The OpenTelemetry JS SDK 2.x does not support older Node.js versions, so the distribution bundles both SDK lines and picks one at startup:
+Each OpenTelemetry JS SDK major version supports a different range of Node.js versions, so the distribution bundles three SDK lines and picks one at startup:
 
-| Node.js version | OpenTelemetry JS SDK |
-|---|---|
-| 16.x to 18.18.x | 1.x |
-| 18.19.0 to 18.x | 2.x |
-| 20.0.0 to 20.5.x | 1.x |
-| 20.6.0 and later | 2.x |
+| Node.js version | OpenTelemetry JS SDK | `@opentelemetry/api` |
+|---|---|---|
+| 16.x to 18.18.x | 1.x | 1.9 |
+| 18.19.0 to 18.x | 2.x | 1.9 |
+| 20.0.0 to 20.5.x | 1.x | 1.9 |
+| 20.6.0 to 22.14.x | 2.x | 1.9 |
+| 22.15.0 and later | 3.x | 1.10 |
 
-Some features, such as [declarative configuration](declarative-configuration.md) and the AWS X-Ray propagator, are only available with the 2.x line.
+Some features, such as [declarative configuration](declarative-configuration.md) and the AWS X-Ray propagator, are not available with the 1.x line.
+
+Spans and metrics that an application creates with its own `@opentelemetry/api` are recorded when that copy has the same or an older minor version than the one in the table.
+A newer minor version ignores the distribution and records nothing; the distribution logs a warning at startup when it detects this.
 The distribution logs a warning on Node.js versions newer than those it has been tested with, but still starts.
 
 ## Relationship to the upstream OpenTelemetry SDK
