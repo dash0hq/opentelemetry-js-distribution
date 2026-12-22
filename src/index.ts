@@ -3,6 +3,7 @@
 
 import semver from 'semver';
 
+import { otelSdkAlreadyLoaded } from './util/alreadyInstrumented';
 import { ConfigFile, defaultConfigFile, resolveConfigFile, unsupportedConfigFileOutcome } from './util/configFile';
 import { initFileForNodeJsVersion, sdk1xInitFile } from './versionMapping';
 
@@ -16,11 +17,7 @@ const prefix = 'Dash0 OpenTelemetry Distribution';
 
 function init(configFile: ConfigFile | undefined) {
   try {
-    const otelSdkAlreadyLoaded = Object.keys(require.cache).some(cacheKey =>
-      cacheKey.includes('@opentelemetry/sdk-node/build/src/sdk.js'),
-    );
-
-    if (otelSdkAlreadyLoaded) {
+    if (otelSdkAlreadyLoaded()) {
       logProhibitiveError(
         `It seems this Node.js application is already instrumented, the Dash0 Node.js OpenTelemetry distribution has been automatically disabled to prevent double-instrumentation.`,
       );
