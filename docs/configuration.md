@@ -118,7 +118,7 @@ This is on by default, with or without a configuration file.
 See [Resource detection](resource-detection.md#google-cloud) for the attributes on each platform.
 
 * On Compute Engine, recognized by the DMI file `/sys/class/dmi/id/product_name`, it sets `host.id` to the instance ID and `host.name` to the instance name, along with `cloud.availability_zone`, `host.type`, `host.image.name` and the `gcp.gce.*` attributes.
-* On Cloud Run services, jobs and functions, recognized by their environment variables, it sets `faas.name`, `faas.instance`, `faas.version` for a service, and the `gcp.cloud_run.job.*` attributes for a job.
+* On Cloud Run services, jobs and functions, recognized by their environment variables, it sets `faas.name` and `faas.instance`, plus `faas.version` for services and functions, or the `gcp.cloud_run.job.*` attributes for jobs.
   It sets no `host.*` attributes and no availability zone there.
 * It asks the metadata server for the project ID and the rest, at `GCE_METADATA_HOST` if set, with one request per value, a timeout of one second for all of them, and no retries.
   Exports wait for these calls to finish.
