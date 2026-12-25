@@ -5,6 +5,46 @@ This is the Dash0 OpenTelemetry distribution for Node.js.
 It is primarily intended to be used by the [Dash0 Kubernetes operator](https://github.com/dash0hq/dash0-operator) to
 instrument Node.js workloads with OpenTelemetry.
 
+Node.js Versions
+----------------
+
+The distribution contains three OpenTelemetry JS SDK lines and picks one at startup by Node.js version:
+
+| Node.js version   | OpenTelemetry JS SDK | `@opentelemetry/api` |
+|-------------------|----------------------|----------------------|
+| 16.0.0 to 18.18.x | 1.x                  | 1.9                  |
+| 18.19.0 to 18.x   | 2.x                  | 1.9                  |
+| 20.0.0 to 20.5.x  | 1.x                  | 1.9                  |
+| 20.6.0 to 22.14.x | 2.x                  | 1.9                  |
+| 22.15.0 and later | 3.x                  | 1.10                 |
+
+The distribution logs a warning on Node.js versions newer than those it has been tested with, but still starts.
+
+### Using the OpenTelemetry API in your application
+
+Spans, metrics and log records that your application creates with `@opentelemetry/api` are recorded when your
+application's copy of `@opentelemetry/api` has the same or an older minor version than the one listed above for your
+Node.js version.
+A copy with a newer minor version ignores the distribution and records nothing, and the traces of auto-instrumented
+requests do not contain your application's spans.
+The distribution logs a warning to stderr when it detects this at startup.
+For example, an application on `@opentelemetry/api` 1.10 needs Node.js 22.15.0 or later, or has to stay on 1.9.x.
+The distribution bundles its dependencies, so `overrides` or `resolutions` in your application's `package.json` do not
+change the version it uses.
+
+Log records that your application emits through `@opentelemetry/api-logs` are recorded on all Node.js versions.
+Log records emitted through `logs` from `@opentelemetry/api` 1.10 are recorded on Node.js 22.15.0 and later.
+
+### Differences on Node.js 22.15.0 and later
+
+The OpenTelemetry JS SDK 3.x line differs from the 2.x line in a few ways you can see:
+
+* Attribute values that are not primitives or arrays of primitives, for example maps, are kept on spans and log
+  records. The 1.x and 2.x lines drop them.
+* `jaeger` in [OTEL_PROPAGATORS](#OTEL_PROPAGATORS) is not supported; the SDK logs a warning and skips it.
+* A [configuration file](#declarative-configuration) that names an unknown resource detector loads with a warning; the
+  2.x line rejects the file.
+
 Configuration
 -------------
 
@@ -283,8 +323,8 @@ For example, set `OTEL_TRACES_SAMPLER=parentbased_always_on` to follow the calle
 
 ### <a id="OTEL_PROPAGATORS">OTEL_PROPAGATORS</a>
 
-On Node.js 18.19.0 to 18.x and on 20.6.0 or newer (the versions that use OpenTelemetry JS SDK 2.x), the distribution
-uses `tracecontext,baggage,xray` if `OTEL_PROPAGATORS` is not set: W3C Trace Context, W3C Baggage and AWS X-Ray
+On Node.js 18.19.0 to 18.x and on 20.6.0 or newer (the versions that use OpenTelemetry JS SDK 2.x or 3.x), the
+distribution uses `tracecontext,baggage,xray` if `OTEL_PROPAGATORS` is not set: W3C Trace Context, W3C Baggage and AWS X-Ray
 (`X-Amzn-Trace-Id`).
 Outgoing requests carry both `traceparent` and `X-Amzn-Trace-Id`.
 If an incoming request carries a valid `X-Amzn-Trace-Id` (with `Root`, `Parent` and `Sampled`), it takes precedence over
@@ -293,8 +333,8 @@ An `X-Amzn-Trace-Id` without `Parent`, as added by an AWS load balancer to reque
 ignored, so the trace continues from `traceparent`.
 
 Setting `OTEL_PROPAGATORS` replaces the default.
-In addition to the values supported by the OpenTelemetry SDK (`tracecontext`, `baggage`, `b3`, `b3multi`, `jaeger`,
-`none`), the distribution supports `xray`, `xray-lambda` and `ottrace` via
+In addition to the values supported by the OpenTelemetry SDK (`tracecontext`, `baggage`, `b3`, `b3multi`, `none`, and
+`jaeger` before Node.js 22.15.0), the distribution supports `xray`, `xray-lambda` and `ottrace` via
 [@opentelemetry/auto-configuration-propagators](https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/packages/auto-configuration-propagators).
 For example, set `OTEL_PROPAGATORS=tracecontext,baggage` to turn off X-Ray propagation.
 

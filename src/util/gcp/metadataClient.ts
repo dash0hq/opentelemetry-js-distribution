@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { GcpMetadataClient } from './detection';
-import { metadataRequest } from '../metadataRequest';
+import { metadataRequest, startDeadline } from '../metadataRequest';
 
 /** Upper bound for all calls of one metadata lookup together. */
 export const metadataTimeoutMillis = 1000;
@@ -16,7 +16,7 @@ const flavorHeader = { 'Metadata-Flavor': 'Google' };
 export function createHttpMetadataClient(timeoutMillis = metadataTimeoutMillis): GcpMetadataClient {
   return {
     async get(baseUrl: string, paths: readonly string[]): Promise<Record<string, string>> {
-      const deadline = Date.now() + timeoutMillis;
+      const deadline = startDeadline(timeoutMillis);
       const bodies = await Promise.all(
         paths.map(path =>
           metadataRequest('GET', `${baseUrl}/computeMetadata/v1/${path}`, flavorHeader, deadline, flavorHeader).then(

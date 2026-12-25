@@ -18,64 +18,7 @@ updates:
       - dependency-name: "mocha"
         versions:
           - ">=12.0.0"
-      # The 2.x line stops at these versions: the next releases need @opentelemetry/core 3.x and
-      # @opentelemetry/api 1.10, which belong to the 3.x line. Remove these entries when the 3.x line is added.
-      - dependency-name: "@opentelemetry/api"
-        versions:
-          - ">=1.10.0"
-      - dependency-name: "@opentelemetry/core"
-        versions:
-          - ">=3.0.0"
-      - dependency-name: "@opentelemetry/resources"
-        versions:
-          - ">=3.0.0"
-      - dependency-name: "@opentelemetry/sdk-metrics"
-        versions:
-          - ">=3.0.0"
-      - dependency-name: "@opentelemetry/sdk-trace-base"
-        versions:
-          - ">=3.0.0"
-      - dependency-name: "@opentelemetry/sdk-trace-node"
-        versions:
-          - ">=3.0.0"
-      - dependency-name: "@opentelemetry/sdk-logs"
-        versions:
-          - ">=0.300.0"
-      - dependency-name: "@opentelemetry/sdk-node"
-        versions:
-          - ">=0.300.0"
-      - dependency-name: "@opentelemetry/exporter-*-otlp-proto"
-        versions:
-          - ">=0.300.0"
-      - dependency-name: "@opentelemetry/auto-instrumentations-node"
-        versions:
-          - ">=0.82.0"
-      - dependency-name: "@opentelemetry/instrumentation-kafkajs"
-        versions:
-          - ">=0.33.0"
-      - dependency-name: "@opentelemetry/resource-detector-container"
-        versions:
-          - ">=0.9.0"
-      - dependency-name: "@opentelemetry/auto-configuration-propagators"
-        versions:
-          - ">=0.6.0"
-      - dependency-name: "@opentelemetry/propagator-aws-xray"
-        versions:
-          - ">=3.0.0"
     groups:
-      # The OpenTelemetry packages of the 2.x line are updated together in one pull request, so that they move as a
-      # matched set, and the tests run against the combination that gets released. This matters in particular for
-      # @opentelemetry/sdk-node, which is pinned to an exact version because src/2.x/declarativeResourceDetectors.ts
-      # and src/2.x/declarativePropagators.ts patch its internals. The -1.x aliases are pinned to the last 1.x-compatible releases, so they are left out
-      # of this group and updated separately through production-dependencies.
-      # Groups are matched in order, so this one needs to come before production-dependencies.
-      opentelemetry:
-        patterns:
-          - "@opentelemetry/*"
-        exclude-patterns:
-          - "@opentelemetry/*-1.x"
-      production-dependencies:
-        dependency-type: "production"
       development-dependencies:
         dependency-type: "development"
     commit-message:
@@ -83,6 +26,90 @@ updates:
       # semantic-release/commit-analyzer create a new release when production dependencies have been updated on main.
       prefix: "fix"
       prefix-development: "chore"
+      include: "scope"
+
+  # The OpenTelemetry JS SDK 1.x line, its own npm root, bundled into dist/src/1.x/. Its packages are pinned to the
+  # last releases that support the Node.js versions this line serves, so only patch releases are proposed.
+  - package-ecosystem: "npm"
+    directory: "/src/1.x"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Europe/Berlin"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    groups:
+      opentelemetry:
+        patterns:
+          - "@opentelemetry/*"
+    commit-message:
+      prefix: "fix"
+      include: "scope"
+
+  # The OpenTelemetry JS SDK 2.x line, its own npm root, bundled into dist/src/2.x/. Its packages are pinned exactly
+  # and updated together in one pull request, so that they move as a matched set, and the tests run against the
+  # combination that gets released. This matters in particular for @opentelemetry/sdk-node, because
+  # src/2.x/declarativeResourceDetectors.ts, src/2.x/declarativePropagators.ts and src/2.x/declarativeSampler.ts patch
+  # its internals. The ignore rules keep the line on the last releases for SDK 2.x and @opentelemetry/api 1.9.
+  - package-ecosystem: "npm"
+    directory: "/src/2.x"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Europe/Berlin"
+    ignore:
+      - dependency-name: "@opentelemetry/api"
+        versions: [">=1.10.0"]
+      - dependency-name: "@opentelemetry/auto-configuration-propagators"
+        versions: [">=0.6.0"]
+      - dependency-name: "@opentelemetry/auto-instrumentations-node"
+        versions: [">=0.82.0"]
+      - dependency-name: "@opentelemetry/instrumentation-kafkajs"
+        versions: [">=0.33.0"]
+      - dependency-name: "@opentelemetry/propagator-aws-xray"
+        versions: [">=3.0.0"]
+      - dependency-name: "@opentelemetry/resource-detector-container"
+        versions: [">=0.9.0"]
+      - dependency-name: "@opentelemetry/exporter-*"
+        versions: [">=0.300.0"]
+      - dependency-name: "@opentelemetry/sdk-logs"
+        versions: [">=0.300.0"]
+      - dependency-name: "@opentelemetry/sdk-node"
+        versions: [">=0.300.0"]
+      - dependency-name: "@opentelemetry/core"
+        versions: [">=3.0.0"]
+      - dependency-name: "@opentelemetry/resources"
+        versions: [">=3.0.0"]
+      - dependency-name: "@opentelemetry/sdk-metrics"
+        versions: [">=3.0.0"]
+      - dependency-name: "@opentelemetry/sdk-trace-*"
+        versions: [">=3.0.0"]
+    groups:
+      opentelemetry:
+        patterns:
+          - "@opentelemetry/*"
+    commit-message:
+      prefix: "fix"
+      include: "scope"
+
+  # The OpenTelemetry JS SDK 3.x line, its own npm root, bundled into dist/src/3.x/. Its packages are pinned exactly
+  # and updated together in one pull request, so that they move as a matched set.
+  - package-ecosystem: "npm"
+    directory: "/src/3.x"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Europe/Berlin"
+    groups:
+      opentelemetry:
+        patterns:
+          - "@opentelemetry/*"
+    commit-message:
+      prefix: "fix"
       include: "scope"
 
   - package-ecosystem: "github-actions"

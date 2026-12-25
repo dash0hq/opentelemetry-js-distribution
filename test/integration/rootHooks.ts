@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import CollectorChildProcessWrapper from '../collector/CollectorChildProcessWrapper';
+import { stageDistro } from './distroUnderTest';
 
 let collectorInstance: CollectorChildProcessWrapper;
 
@@ -11,6 +12,7 @@ export function collector() {
 
 export const mochaHooks = {
   async beforeAll() {
+    stageDistro();
     collectorInstance = new CollectorChildProcessWrapper({
       path: 'test/collector/index.ts',
       label: 'collector',

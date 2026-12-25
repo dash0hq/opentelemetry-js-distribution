@@ -6,7 +6,12 @@ Please use the Node.js version defined in [.nvmrc](.nvmrc) for local development
 Additionally, all code needs to work with the Node.js versions tested in the GitHub
 [verify](./.github/workflows/verify.yaml) action.
 
-Run `npm install` in the root of the repository after cloning the repository.
+Run `npm install` and then `npm run lines:install` in the root of the repository after cloning the repository.
+
+Each OpenTelemetry JS SDK line in `src/<line>/` is its own npm root with its own `package.json` and lockfile.
+`npm run build` bundles the loader (`src/index.ts`) and each line into `dist/src/` with esbuild; the published package
+has no runtime dependencies. The integration tests run against that build, so run `npm run build` before
+`npm run test:integration`, or set `DISTRO_UNDER_TEST=src` to test the sources directly.
 
 ## Local development
 
