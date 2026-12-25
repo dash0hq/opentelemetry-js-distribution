@@ -22,5 +22,8 @@
     "@opentelemetry/sdk-trace-base": "2.12.2",
     "@opentelemetry/sdk-trace-node": "2.12.2",
     "@opentelemetry/semantic-conventions": "1.43.0"
+  },
+  "overrides": {
+    "gaxios": "7.1.4"
   }
 }
