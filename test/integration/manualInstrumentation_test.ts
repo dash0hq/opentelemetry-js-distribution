@@ -5,7 +5,10 @@ import { expect } from 'chai';
 import semver from 'semver';
 
 import { expectLogRecordAttribute } from '../util/expectAttribute';
-import { expectManualSpanInRequestTrace } from '../util/expectManualSpanInRequestTrace';
+import {
+  expectManualSpanInRequestTrace,
+  expectRequestTraceWithoutManualSpan,
+} from '../util/expectManualSpanInRequestTrace';
 import { expectMatchingLogRecord } from '../util/expectMatchingLogRecord';
 import { runNpmCommand } from '../util/runCommand';
 import waitUntil from '../util/waitUntil';
@@ -62,6 +65,14 @@ describe('manual instrumentation', () => {
         'The application uses @opentelemetry/api 1.10.0, which ignores the OpenTelemetry SDK that the distribution ' +
           'registered with @opentelemetry/api 1.9.0',
       );
+    });
+
+    // The manual span ends before the server span, so it would be exported no later than the server span.
+    it('should not capture manual spans', async () => {
+      await waitUntil(async () => {
+        await sendRequest();
+        expectRequestTraceWithoutManualSpan(await collector().fetchTraces());
+      });
     });
 
     after(() => appUnderTest.stop());

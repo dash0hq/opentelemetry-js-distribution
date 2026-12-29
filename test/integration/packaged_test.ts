@@ -31,7 +31,8 @@ describe('packaged distribution', function () {
       return;
     }
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dash0-packaged-distribution-'));
-    await runNpmCommand(`pack --quiet --pack-destination ${tmpDir}`, '.');
+    // Packs the build under test, without the prepack script that would rebuild it on this Node.js version.
+    await runNpmCommand(`pack --quiet --ignore-scripts --pack-destination ${tmpDir}`, '.');
     const tarball = (await fs.readdir(tmpDir)).find(file => file.endsWith('.tgz'));
     if (!tarball) {
       throw new Error(`npm pack did not write a tarball to ${tmpDir}.`);
