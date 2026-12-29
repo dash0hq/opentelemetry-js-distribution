@@ -82,7 +82,7 @@ if (process.env.DASH0_DISABLE != null && process.env.DASH0_DISABLE.toLowerCase()
 }
 
 // @opentelemetry/api ignores a global registration from an older minor version without logging anything, so the
-// application would look instrumented while its own spans and metrics are dropped.
+// application would look instrumented while its own spans, metrics and log records are dropped.
 function warnIfApplicationIgnoresRegisteredApi() {
   try {
     const registeredVersion = registeredApiVersion();
@@ -93,7 +93,7 @@ function warnIfApplicationIgnoresRegisteredApi() {
     const applicationVersion = resolveApiVersion(applicationLocations);
     if (applicationVersion && ignoresRegisteredApi(applicationVersion, registeredVersion)) {
       logWarning(
-        `The application uses @opentelemetry/api ${applicationVersion}, which ignores the OpenTelemetry SDK that the distribution registered with @opentelemetry/api ${registeredVersion} on this Node.js runtime version (${process.version}). Spans and metrics that the application creates with @opentelemetry/api will not be recorded, and they will not be part of the traces of auto-instrumented requests. See the README for the @opentelemetry/api version that each Node.js version supports.`,
+        `The application uses @opentelemetry/api ${applicationVersion}, which ignores the OpenTelemetry SDK that the distribution registered with @opentelemetry/api ${registeredVersion} on this Node.js runtime version (${process.version}). Spans, metrics and log records that the application creates with @opentelemetry/api will not be recorded, and they will not be part of the traces of auto-instrumented requests. See the README for the @opentelemetry/api version that each Node.js version supports.`,
       );
     }
   } catch {

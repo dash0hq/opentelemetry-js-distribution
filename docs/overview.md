@@ -39,7 +39,7 @@ Each OpenTelemetry JS SDK major version supports a different range of Node.js ve
 
 Some features, such as [declarative configuration](declarative-configuration.md) and the AWS X-Ray propagator, are not available with the 1.x line.
 
-Spans and metrics that an application creates with its own `@opentelemetry/api` are recorded when that copy has the same or an older minor version than the one in the table.
+Spans, metrics and log records that an application creates with its own `@opentelemetry/api` are recorded when that copy has the same or an older minor version than the one in the table.
 A newer minor version ignores the distribution and records nothing; the distribution logs a warning at startup when it detects this.
 The distribution logs a warning on Node.js versions newer than those it has been tested with, but still starts.
 
