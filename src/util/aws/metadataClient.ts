@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { AwsMetadataClient, EcsMetadata, ImdsMetadata, ImdsRequest } from './detection';
-import { metadataRequest as request } from '../metadataRequest';
+import { metadataRequest as request, startDeadline } from '../metadataRequest';
 
 /** Upper bound for all calls of one ECS or IMDS lookup together. */
 export const metadataTimeoutMillis = 1000;
@@ -13,7 +13,7 @@ const imdsTokenTtlSeconds = '60';
 export function createHttpMetadataClient(timeoutMillis = metadataTimeoutMillis): AwsMetadataClient {
   return {
     async ecsMetadata(uri: string): Promise<EcsMetadata | undefined> {
-      const deadline = Date.now() + timeoutMillis;
+      const deadline = startDeadline(timeoutMillis);
       try {
         const [container, task] = await Promise.all([
           request('GET', uri, {}, deadline).then(JSON.parse),
@@ -26,7 +26,7 @@ export function createHttpMetadataClient(timeoutMillis = metadataTimeoutMillis):
     },
 
     async imds(endpoint: string, wanted: ImdsRequest): Promise<ImdsMetadata> {
-      const deadline = Date.now() + timeoutMillis;
+      const deadline = startDeadline(timeoutMillis);
       let token: string;
       try {
         token = await request(

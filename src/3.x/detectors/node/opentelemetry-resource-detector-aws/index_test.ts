@@ -1,0 +1,91 @@
+// SPDX-FileCopyrightText: Copyright 2026 Dash0 Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { detectResources, ResourceDetector } from '@opentelemetry/resources';
+import { expect } from 'chai';
+
+import AwsDetector from './index';
+import { AwsDetectionInputs, AwsMetadataClient } from '../../../../util/aws/detection';
+
+const fixtures = path.join(__dirname, '..', '..', '..', '..', '..', 'test', 'fixtures', 'aws');
+
+function readJson(file: string) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+function fixtureInputs(scenario: string): () => AwsDetectionInputs {
+  const directory = path.join(fixtures, scenario);
+  const ecsDirectory = path.join(directory, 'ecs-metadata-v4');
+  const metadata: AwsMetadataClient = {
+    ecsMetadata: async () => ({
+      container: readJson(path.join(ecsDirectory, 'container.json')),
+      task: readJson(path.join(ecsDirectory, 'task.json')),
+    }),
+    imds: async () => ({}),
+  };
+  return () => ({ root: path.join(directory, 'root'), env: readJson(path.join(directory, 'env.json')), metadata });
+}
+
+const machineIdDetector: ResourceDetector = {
+  detect: () => ({ attributes: { 'host.id': Promise.resolve('machine-id'), 'host.name': 'my-host' } }),
+};
+
+describe('AWS detector (SDK 2.x)', () => {
+  it('returns the attributes from files as plain values', () => {
+    const { attributes } = new AwsDetector({ inputs: fixtureInputs('ec2-nitro-al2023-x86') }).detect();
+    expect(attributes).to.include({
+      'cloud.platform': 'aws_ec2',
+      'host.id': 'i-0123456789abcdef0',
+      'cloud.account.id': '123456789012',
+    });
+  });
+
+  it('returns the attributes from the ECS task metadata as promises', async () => {
+    const { attributes } = new AwsDetector({ inputs: fixtureInputs('ecs-fargate-task') }).detect();
+    expect(attributes!['cloud.platform']).to.equal('aws_ecs');
+    expect(attributes!['aws.ecs.task.family']).to.be.instanceOf(Promise);
+    expect(await attributes!['aws.ecs.task.family']).to.equal('resdet-probe-fargate');
+  });
+
+  it('leaves out the keys the user sets explicitly', async () => {
+    const { attributes } = new AwsDetector({
+      inputs: fixtureInputs('ecs-fargate-task'),
+      explicitKeys: () => new Set(['cloud.platform', 'cloud.region']),
+    }).detect();
+    expect(attributes).to.not.have.property('cloud.platform');
+    expect(attributes).to.not.have.property('cloud.region');
+    expect(attributes).to.have.property('cloud.account.id');
+  });
+
+  it('takes precedence over the generic detectors that run before it', async () => {
+    const resource = detectResources({
+      detectors: [machineIdDetector, new AwsDetector({ inputs: fixtureInputs('ec2-nitro-al2023-x86') })],
+    });
+    await resource.waitForAsyncAttributes?.();
+    expect(resource.attributes).to.include({
+      'host.id': 'i-0123456789abcdef0',
+      'host.name': 'ip-192-0-2-10.us-west-2.compute.internal',
+    });
+  });
+
+  it('leaves host.id to the generic detectors on Fargate', async () => {
+    const resource = detectResources({
+      detectors: [machineIdDetector, new AwsDetector({ inputs: fixtureInputs('ecs-fargate-task') })],
+    });
+    await resource.waitForAsyncAttributes?.();
+    expect(resource.attributes).to.include({
+      'host.id': 'machine-id',
+      'host.name': 'my-host',
+      'cloud.platform': 'aws_ecs',
+    });
+    expect(resource.attributes).to.have.property('aws.ecs.task.arn');
+  });
+
+  it('adds nothing off AWS', () => {
+    const { attributes } = new AwsDetector({ inputs: fixtureInputs('off-aws-kvm') }).detect();
+    expect(attributes).to.deep.equal({});
+  });
+});

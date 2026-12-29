@@ -5,8 +5,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { getResourceDetectors } from '@opentelemetry/auto-instrumentations-node';
-import { getResourceDetectors as getResourceDetectors1x } from '@opentelemetry/auto-instrumentations-node-1.x';
 import { expect } from 'chai';
 
 import {
@@ -14,9 +12,7 @@ import {
   gcpDisabledButNamedMessage,
   replacesUpstreamGcpDetector,
   upstreamGcpReplacedMessage,
-  withoutUpstreamGcpDetector,
 } from './settings';
-import { withEnvironmentVariable } from '../environment';
 
 describe('GCP detection settings', () => {
   const original = process.env.DASH0_GCP_RESOURCE_DETECTION;
@@ -80,57 +76,6 @@ describe('GCP detection settings', () => {
       process.env.DASH0_GCP_RESOURCE_DETECTION = 'false';
       expect(replacesUpstreamGcpDetector(root, {})).to.be.false;
     });
-  });
-
-  describe('OTEL_NODE_RESOURCE_DETECTORS', () => {
-    const lines = [
-      ['2.x', getResourceDetectors as () => unknown[]],
-      ['1.x', getResourceDetectors1x as () => unknown[]],
-    ] as const;
-
-    function classNames(detectors: unknown[]): string[] {
-      return detectors.map(detector => (detector as object).constructor.name);
-    }
-
-    for (const [line, upstream] of lines) {
-      describe(`with the upstream ${line} detectors`, () => {
-        function filtered(value: string) {
-          const logged: string[] = [];
-          const detectors = withEnvironmentVariable('OTEL_NODE_RESOURCE_DETECTORS', value, upstream);
-          const kept = withoutUpstreamGcpDetector(detectors, value, line => logged.push(line));
-          return { all: classNames(detectors), kept: classNames(kept), logged };
-        }
-
-        it('replaces gcp', () => {
-          const { all, kept, logged } = filtered('gcp');
-          expect(all).to.deep.equal(['GcpDetector']);
-          expect(kept).to.be.empty;
-          expect(logged).to.deep.equal([upstreamGcpReplacedMessage('OTEL_NODE_RESOURCE_DETECTORS', 'gcp')]);
-        });
-
-        it('replaces it in all, and keeps the other detectors in order', () => {
-          const { all, kept, logged } = filtered('all');
-          expect(all).to.include('GcpDetector');
-          expect(kept).to.deep.equal(all.filter(name => name !== 'GcpDetector'));
-          expect(logged).to.have.length(1);
-          expect(logged[0]).to.contain('upstream all resource detector');
-        });
-
-        it('logs one line per entry', () => {
-          expect(filtered('gcp,host,all,gcp').logged).to.have.length(2);
-        });
-
-        it('leaves a value without gcp alone, and logs nothing', () => {
-          const { all, kept, logged } = filtered('host,aws');
-          expect(kept).to.deep.equal(all);
-          expect(logged).to.be.empty;
-        });
-
-        it('matches names exactly, as upstream does', () => {
-          expect(filtered('host, gcp').logged).to.be.empty;
-        });
-      });
-    }
   });
 
   it('names the entry and the variable in the replacement message', () => {

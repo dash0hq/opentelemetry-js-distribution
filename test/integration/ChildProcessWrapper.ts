@@ -9,12 +9,15 @@ import path from 'node:path';
 import semver from 'semver';
 
 import waitUntil, { RetryOptions } from '../util/waitUntil';
+import { distroPath } from './distroUnderTest';
 
 export interface ChildProcessWrapperOptions {
   path: string;
   label?: string;
   useTsNode?: boolean;
   useDistro?: boolean;
+  // The module to load as the distribution, defaults to distroPath from distroUnderTest.ts.
+  distroPath?: string;
   emulateKubernetesPodUid?: boolean;
   args?: string[];
   env?: { [key: string]: string };
@@ -22,7 +25,6 @@ export interface ChildProcessWrapperOptions {
 }
 
 const repoRoot = path.join(__dirname, '..', '..');
-const distroPath = path.join(repoRoot, 'src');
 const emulateKubernetesPath = path.join(repoRoot, 'test', 'integration', 'emulateKubernetes');
 
 export default class ChildProcessWrapper {
@@ -91,7 +93,7 @@ export default class ChildProcessWrapper {
       this.addExecArgvs(forkOptions, '--require', emulateKubernetesPath);
     }
     if (this.options.useDistro) {
-      this.addExecArgvs(forkOptions, '--require', distroPath);
+      this.addExecArgvs(forkOptions, '--require', this.options.distroPath ?? distroPath);
     }
     if (this.options.env) {
       forkOptions.env = this.options.env;

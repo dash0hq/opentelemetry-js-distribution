@@ -7,11 +7,24 @@
 
 const semver = require('semver');
 
+// Runs the unit tests of every SDK line whose packages support this Node.js version.
+function sdkLines() {
+  const lines = [];
+  if (semver.lt(process.version, '18.19.0')) {
+    lines.push('1.x');
+  } else {
+    lines.push('2.x');
+  }
+  if (semver.gte(process.version, '22.15.0')) {
+    lines.push('3.x');
+  }
+  return lines;
+}
+
 module.exports = {
   extension: ['ts'],
+  ignore: ['src/**/node_modules/**'],
   recursive: true,
   require: ['ts-node/register'],
-  spec: semver.lt(process.version, '18.19.0')
-    ? ['src/1.x/**/*test.ts', 'src/util/**/*test.ts']
-    : ['src/2.x/**/*test.ts', 'src/util/**/*test.ts'],
+  spec: [...sdkLines().map(line => `src/${line}/**/*test.ts`), 'src/*test.ts', 'src/util/**/*test.ts'],
 };

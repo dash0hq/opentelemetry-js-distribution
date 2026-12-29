@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Dash0 Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { DetectorSync, Resource } from '@opentelemetry/resources-1.x';
+import { DetectorSync, Resource } from '@opentelemetry/resources';
 
 import { GcpAttributes, GcpDetectionInputs, detectGcp } from '../../../../util/gcp/detection';
 import { createHttpMetadataClient } from '../../../../util/gcp/metadataClient';

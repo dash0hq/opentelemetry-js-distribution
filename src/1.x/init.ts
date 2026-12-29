@@ -2,24 +2,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { SpanKind, trace } from '@opentelemetry/api';
-import { getNodeAutoInstrumentations, getResourceDetectors } from '@opentelemetry/auto-instrumentations-node-1.x';
-import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-proto-1.x';
-import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-proto-1.x';
-import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto-1.x';
-import { containerDetector } from '@opentelemetry/resource-detector-container-1.x';
-import {
-  Detector,
-  DetectorSync,
-  envDetector,
-  hostDetector,
-  processDetector,
-  Resource,
-} from '@opentelemetry/resources-1.x';
-import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs-1.x';
-import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics-1.x';
-import { NodeSDK, NodeSDKConfiguration } from '@opentelemetry/sdk-node-1.x';
-import { AlwaysOnSampler, BatchSpanProcessor, Sampler, SpanProcessor } from '@opentelemetry/sdk-trace-base-1.x';
-import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node-1.x';
+import { getNodeAutoInstrumentations, getResourceDetectors } from '@opentelemetry/auto-instrumentations-node';
+import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-proto';
+import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-proto';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
+import { containerDetector } from '@opentelemetry/resource-detector-container';
+import { Detector, DetectorSync, envDetector, hostDetector, processDetector, Resource } from '@opentelemetry/resources';
+import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
+import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
+import { NodeSDK, NodeSDKConfiguration } from '@opentelemetry/sdk-node';
+import { AlwaysOnSampler, BatchSpanProcessor, Sampler, SpanProcessor } from '@opentelemetry/sdk-trace-base';
+import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node';
 
 import AwsDetector from './detectors/node/opentelemetry-resource-detector-aws';
 import Dash0GcpDetector from './detectors/node/opentelemetry-resource-detector-gcp';
@@ -37,7 +30,7 @@ import {
   parseNumericEnvironmentVariableWithDefault,
   tracesSamplerIsSet,
 } from '../util/environment';
-import { kafkaJsInstrumentation } from '../util/kafkajs';
+import { kafkaJsInstrumentation } from './kafkajs';
 
 const logPrefix = 'Dash0 OpenTelemetry distribution for Node.js:';
 const debugOutput = hasOptedIn('DASH0_DEBUG');
@@ -45,28 +38,19 @@ const debugOutput = hasOptedIn('DASH0_DEBUG');
 let packageJson;
 let version: string;
 try {
-  // In the published package, the transpiled JS files are in dist/src/(1.x|2.x)/init.js, therefore the relative path to
-  // package.json is three levels above the directory of init.js.
+  // The build keeps this require external and rewrites the path for dist/src/<line>/init.js, so that it reads the
+  // published package.json at runtime.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  packageJson = require('../../../package.json');
-} catch (e1) {
-  try {
-    // In development, the directory is just src/(1.x|2.x)/, therefore the relative path to package.json is only two
-    // levels above.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    packageJson = require('../../package.json');
-  } catch (e2) {
-    printDebugStderr(
-      'Unable to find our own package.json file, will not transmit telemetry.distro.version. This warning can be safely ignored.',
-      e1,
-      e2,
-    );
-  }
+  packageJson = require('../../package.json');
+} catch (e) {
+  printDebugStderr(
+    'Unable to find our own package.json file, will not transmit telemetry.distro.version. This warning can be safely ignored.',
+    e,
+  );
 }
 
 if (packageJson) {
-  // Since we read the package.json from two possible relative paths, we are extra-careful to make sure we actually are
-  // reading from our own package.json file, hence the name check.
+  // Make sure this is our own package.json file.
   if (packageJson.name === '@dash0/opentelemetry') {
     version = packageJson.version;
   } else {
@@ -84,16 +68,8 @@ let sdkShutdownHasBeenCalled = false;
 const baseUrl = process.env.DASH0_OTEL_COLLECTOR_BASE_URL;
 
 const configuration: Partial<NodeSDKConfiguration> = {
-  // Ignore TS2322 triggered by different import paths due to custom package aliases being used in package.json
-  // ("@opentelemetry/sdk-trace-base-1.x": "npm:@opentelemetry/sdk-trace-base@1.30.1" etc.)
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore
   spanProcessors: spanProcessors(),
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore
   metricReader: metricsReader(),
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore
   logRecordProcessor: logRecordProcessor(),
   instrumentations: [
     //
